@@ -1,0 +1,85 @@
+# Scoring and bottleneck diagnosis
+
+Code computes every score, rank and diagnosis in `packages/scoring`. The language model never calculates or changes a number.
+
+There are two separate results. The **score** says how much pressure and opportunity an airport shows. The **diagnosis** says what limits growth, and whether construction would help. An airport can score high and still be a poor terminal investment, because its runways are the limit.
+
+The figures below use October 2025 to September 2026, the last 12 months that route and on-time data share. To print the rankings, run `npm run score:report`.
+
+## Score
+
+| Component | Weight | Measured by |
+|---|---|---|
+| Demand growth | 30 | Change in departing passengers: half against the 12 months before, half against 2019 |
+| Load factor | 25 | Departing passengers divided by seats |
+| Congestion | 25 | Half the share of departures 15 or more minutes late, half average taxi-out time |
+| Scale | 20 | Departing passengers |
+
+The weights are judgment calls, not derived values. The user can change them.
+
+Each value is turned into a position among the 402 tier 1 airports. A value of 80 means higher than about 80% of them. This keeps one extreme value from dominating: New Haven grew more than tenfold from almost nothing in 2019, but gets no more growth credit than the top position. The cost is that positions hide distance. In scale, Bangor scores 63 although it is over 100 times smaller than the largest airport.
+
+The score measures opportunity, not profit. We have no cost or revenue data.
+
+### Missing data
+
+51 tier 1 airports have no on-time data, so congestion cannot be scored. We leave the component out, scale up the other weights, set confidence to low, and show the range the score could have if the missing part were 0 or 100. New Haven scores 71.8, with a range of 53.8 to 78.8. An airport with less than half of the weight known gets no score; this affects only Kake, Alaska.
+
+### Confidence
+
+Confidence is about data quality, not about the investment.
+
+- **Low:** fewer than 10,000 boardings a year, no on-time data, no route data, or two or more of the weaknesses below.
+- **Medium:** one weakness: a non-hub airport, on-time data for less than half of the passenger flights, no 2019 baseline, or more than 2% of departures missing because airlines did not report.
+- **High:** none of these.
+
+### Stability
+
+Every rank comes with a range. We rank again with each weight 10 points higher and lower, and with equal weights. Orlando ranks 1st and stays between 1st and 5th. LAX ranks 89th but moves between 39th and 137th, so its position depends on the weights.
+
+## Diagnosis
+
+Rules run in this order, and the first match wins.
+
+| Result | Rule | Meaning |
+|---|---|---|
+| Regulation | Traffic is at 85% or more of a legal passenger limit | Construction alone will not add passengers |
+| Runway | The FAA limits flights, or flights use 70% or more of the poor-weather runway rate and there is long taxi-out (20 minutes) or a high share of air traffic system delay (30%) | A new terminal alone would add few flights |
+| Demand | Passengers are 10% or more below 2019 and still falling, or flights are under 65% full | The data does not support building more now |
+| Terminal | Passengers are 5% or more above 2019, fell by no more than 3% in the last year, and flights are 75% or more full | Terminal or gates are the likely limit |
+| Unclear | Nothing matches | No single limit stands out |
+
+Without an FAA runway rate, a runway result needs 10 or more flights per runway per hour and both delay signals, and has low confidence.
+
+**"Terminal" is reached by elimination.** No source has gate or terminal data, so it never has high confidence. It has low confidence where there is no FAA runway rate, which is most airports.
+
+Runway use is an estimate: average daily takeoffs and landings, spread over 16 hours, divided by the highest poor-weather rate in the FAA profile. It leaves out private and military flights and hides peak hours, so real use is higher. The profiles date from 2014 to 2019.
+
+### Results
+
+| Diagnosis | Airports |
+|---|---|
+| Demand | 249 |
+| Unclear | 151 |
+| Terminal | 104 |
+| Runway | 10 (BOS, DCA, EWR, JFK, LGA, MIA, ORD, SAN, SEA, SFO) |
+| Regulation | 1 (SNA) |
+
+The thresholds are also judgment calls. We moved each one by 10% and checked the large and medium hubs. Most changes affect no more than three airports: Miami, Seattle and Dallas/Fort Worth are close to the runway line, and Santa Ana is close to the regulation line. The exception is the 75% load factor. Raising it to 82.5% moves 19 airports from terminal to unclear.
+
+### Official limits
+
+`packages/scoring/src/limits.ts` lists limits that we read in the official document, with a link to each: SNA, LGB, JFK, LGA, EWR, ORD and DCA. It is not a complete list of US airport rules. A reported night curfew at San Diego is left out because we could not confirm it on the airport's site.
+
+Santa Ana's limit is 12.2 million passengers a year from 2026 through 2030. It is 12.5 million if traffic reached 11.21 million in any year from 2021 to 2025. We use 12.2 million. Current traffic is about 11.0 million, or 90%; with the higher limit it is 88%, and the diagnosis is the same.
+
+## The example airports
+
+| Airport | Score | Rank of 515 | Rank range | Diagnosis | Confidence in the diagnosis |
+|---|---|---|---|---|---|
+| SFO | 77.6 | 11 | 5 to 30 | Runway | High |
+| LAX | 65.6 | 89 | 39 to 137 | Demand: 17% below 2019 | Medium |
+| SNA | 64.8 | 96 | 76 to 125 | Regulation | High |
+| ANC | 51.5 | 203 | 171 to 242 | Unclear | Low |
+
+In New England, the highest scores with a likely terminal limit are Bangor (79.3), New Haven (71.8, low confidence), Portsmouth (69.7) and Portland, Maine (66.9). Boston scores 73.7 but is limited by its runways.

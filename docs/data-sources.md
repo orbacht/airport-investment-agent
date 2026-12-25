@@ -115,5 +115,5 @@ Share of departures longer than each distance, in statute miles:
 - **No cost or revenue data.** The data supports a view on opportunity, not on profit.
 - **On-time data is domestic only** and covers the larger US airlines that report to BTS. It has no cargo airlines and no foreign airlines. Delay causes exist only for flights that arrived 15 or more minutes late, so they do not explain late departures.
 - **T-100 counts passengers on each flight segment,** including those connecting. It does not show where a trip starts or ends, or how many people wanted to fly.
-- **Capacity rates are old.** LAX and SNA date from 2014, BOS and SFO from 2019. Rates are for runways only, and changes since then are not included. The SNA profile cites the 2003 settlement amendment, so current flight and passenger limits need a newer source.
+- **Capacity rates are old.** LAX and SNA date from 2014, BOS and SFO from 2019. Rates are for runways only, and changes since then are not included. The SNA profile cites the 2003 settlement amendment; `scoring.md` has the current limits.
 - **Capacity rates were copied by hand** and checked against the text of each PDF page. Where the page text and heading disagree, the `note` column says so.
