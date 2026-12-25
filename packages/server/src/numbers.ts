@@ -18,13 +18,13 @@ interface Found {
 export function unverifiedNumbers(answer: string, toolResults: readonly unknown[], userText: string): string[] {
   const known = new Set<number>();
   for (const result of toolResults) collect(result, known);
-  for (const n of find(userText)) known.add(n.value);
+  for (const n of findNumbers(userText)) known.add(n.value);
   const values = [...known];
-  const missing = find(answer).filter((n) => !values.some((v) => Math.abs(Math.abs(v) - n.value) <= n.tolerance + 1e-9 * n.value));
+  const missing = findNumbers(answer).filter((n) => !values.some((v) => Math.abs(Math.abs(v) - n.value) <= n.tolerance + 1e-9 * n.value));
   return [...new Set(missing.map((n) => n.text))];
 }
 
-function find(text: string): Found[] {
+export function findNumbers(text: string): Found[] {
   // Not figures: names with digits, list numbering, and counts of what was just listed ("all 4").
   const clean = text
     .replace(/\bT-100\b/g, ' ')
@@ -47,7 +47,7 @@ function find(text: string): Found[] {
 function collect(value: unknown, known: Set<number>): void {
   if (typeof value === 'number') known.add(value);
   else if (typeof value === 'string') {
-    if (!value.startsWith('http')) for (const n of find(value)) known.add(n.value);
+    if (!value.startsWith('http')) for (const n of findNumbers(value)) known.add(n.value);
   } else if (Array.isArray(value)) {
     known.add(value.length);
     for (const v of value) collect(v, known);

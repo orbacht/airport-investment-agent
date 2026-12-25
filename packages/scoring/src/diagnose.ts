@@ -71,7 +71,7 @@ export function diagnose(a: AirportMetrics): Diagnosis {
   if (limit?.annualPassengers && a.passengers !== null) {
     // The limit counts arriving and departing passengers. We only count departing ones.
     const usePct = (200 * a.passengers) / limit.annualPassengers;
-    evidence.push(`Estimated traffic is ${usePct.toFixed(0)}% of that limit (departing passengers counted twice).`);
+    evidence.push(`We estimate that traffic is at ${usePct.toFixed(0)}% of that limit. The limit counts arrivals too, so we count departing passengers twice.`);
     if (usePct >= T.limitUsePct) return result('regulation', 'high');
   }
 

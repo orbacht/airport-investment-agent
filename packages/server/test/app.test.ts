@@ -3,11 +3,11 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { simulateReadableStream } from 'ai';
+import { APICallError, simulateReadableStream } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AirportData } from '../src/airports.ts';
-import { createApp } from '../src/app.ts';
+import { BUSY, createApp } from '../src/app.ts';
 import { LIMITS, readConfig } from '../src/config.ts';
 import { RateLimiter } from '../src/limits.ts';
 
@@ -188,4 +188,19 @@ it('compresses static files when the browser allows it', async () => {
   expect(response.headers.get('content-encoding')).toBe('gzip');
   expect(await response.text()).toBe('<p>hello</p>'.repeat(50));
   await new Promise((resolve) => app.close(resolve));
+});
+
+it('asks the user to wait when the model limit is reached', async () => {
+  const limited = new MockLanguageModelV4({
+    doStream: async () => {
+      throw new APICallError({ message: 'rate limit', url: 'https://example.test', requestBodyValues: {}, statusCode: 429, isRetryable: false });
+    },
+  });
+  await start(limited);
+  const response = await fetch(`${base}/api/chat`, {
+    method: 'POST',
+    headers: { 'x-access-code': CODE },
+    body: JSON.stringify({ messages: [{ role: 'user', parts: [{ type: 'text', text: 'Hi' }] }] }),
+  });
+  expect(await response.text()).toContain(BUSY);
 });

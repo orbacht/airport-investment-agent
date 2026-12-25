@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import path from 'node:path';
 import { createGzip, gzipSync } from 'node:zlib';
 import {
-  createUIMessageStream, isStepCount, type LanguageModel, type ModelMessage, pipeUIMessageStreamToResponse, streamText, toUIMessageStream,
+  APICallError, createUIMessageStream, isStepCount, type LanguageModel, type ModelMessage, pipeUIMessageStreamToResponse, RetryError, streamText, toUIMessageStream,
 } from 'ai';
 import { z } from 'zod';
 import { LIMITS } from './config.ts';
@@ -51,6 +51,8 @@ const TYPES: Record<string, string> = {
   '.json': 'application/json',
   '.woff2': 'font/woff2',
 };
+
+export const BUSY = 'Too many questions at once. Please wait a minute and try again.';
 
 const COMPRESSED = new Set(['.html', '.js', '.css', '.svg', '.json']);
 
@@ -110,7 +112,7 @@ export function createApp(options: AppOptions): Server {
             stream: result.stream,
             sendReasoning: false,
             sendFinish: false,
-            onError: () => 'The model could not answer. Please try again.',
+            onError: streamError,
           }),
         );
         const [steps, usage, finishReason] = await Promise.all([result.steps, result.totalUsage, result.finishReason]);
@@ -128,7 +130,7 @@ export function createApp(options: AppOptions): Server {
           outputTokens: usage.outputTokens,
         });
       },
-      onError: () => 'The model could not answer. Please try again.',
+      onError: streamError,
     });
     await pipeUIMessageStreamToResponse({ response: res, headers: SECURITY_HEADERS, stream });
   }
@@ -234,6 +236,13 @@ const header = (req: IncomingMessage, name: string): string | undefined => {
 /** The ingress adds the caller's address last. Earlier entries can be forged by the caller. */
 function clientIp(req: IncomingMessage): string {
   return header(req, 'x-forwarded-for')?.split(',').at(-1)?.trim() || req.socket.remoteAddress || 'unknown';
+}
+
+/** Tells the user what to do, in the same shape as other server errors. The model has a limit on tokens per minute. */
+function streamError(error: unknown): string {
+  const cause = RetryError.isInstance(error) ? error.lastError : error;
+  const busy = APICallError.isInstance(cause) && cause.statusCode === 429;
+  return JSON.stringify({ error: busy ? BUSY : 'The model could not answer. Please try again.' });
 }
 
 /** Error text without request bodies or headers, which could hold user text or tokens. */

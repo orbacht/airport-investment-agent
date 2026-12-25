@@ -37,7 +37,7 @@ const Weight = z.number().min(0).max(100);
 const Weights = z
   .object({ growth: Weight, loadFactor: Weight, congestion: Weight, scale: Weight })
   .refine((w) => w.growth + w.loadFactor + w.congestion + w.scale > 0, 'At least one weight must be above zero.')
-  .describe('Relative importance of each score part. Use only when the user asks for other weights.');
+  .describe(`Relative importance of each score part. Use only when the user asks for other weights. The defaults are growth ${DEFAULT_WEIGHTS.growth}, loadFactor ${DEFAULT_WEIGHTS.loadFactor}, congestion ${DEFAULT_WEIGHTS.congestion}, scale ${DEFAULT_WEIGHTS.scale}. Keep the default for every part the user does not mention: growth twice as important is growth ${DEFAULT_WEIGHTS.growth * 2} and the rest unchanged.`);
 
 const State = z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, 'Use a two-letter state code.');
 
