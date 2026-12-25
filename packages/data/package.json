@@ -1,0 +1,15 @@
+{
+  "name": "@airport-agent/data",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "download": "node src/download.ts",
+    "build": "node src/build.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@duckdb/node-api": "^2.0.1-r.2",
+    "yauzl": "^3.4.0"
+  }
+}

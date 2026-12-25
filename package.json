@@ -1,0 +1,23 @@
+{
+  "name": "airport-investment-agent",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "data:download": "npm run download --workspace @airport-agent/data",
+    "data:build": "npm run build --workspace @airport-agent/data",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/yauzl": "^3.4.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,5 @@
+bts_airport_id,faa_code,reason,source_url
+12553,RVR,"BTS code JRV (Ceiba, PR: Jose Aponte de la Torre) is the airport FAA lists as RVR (Jose Aponte De La Torre, Ceiba)",https://www.faa.gov/airports/planning_capacity/npias/2027/NPIAS-2027-2031-App-A.xlsx
+11278,DCA,"BTS files the airport under Virginia, OurAirports under the District of Columbia. Both name Ronald Reagan Washington National",https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_NVecbeg_VQ
+16218,NYL,"BTS has two IDs for Yuma MCAS/Yuma International (YUM and NYL). Civil airline traffic is filed under YUM, so the FAA record is linked there",https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_NVecbeg_VQ
+10011,1G4,"Both BTS and the FAA name it Grand Canyon West. The distance check fails because BTS distances for its short tour flights do not fit",https://www.transtats.bts.gov/Download_Lookup.asp?Y11x72=Y_NVecbeg_VQ
