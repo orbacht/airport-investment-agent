@@ -1,0 +1,17 @@
+{
+  "name": "@airport-agent/scoring",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./metrics": "./src/metrics.ts"
+  },
+  "scripts": {
+    "report": "node src/report.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@duckdb/node-api": "^2.0.1-r.2"
+  }
+}

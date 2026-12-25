@@ -2,6 +2,7 @@ FROM node:24-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/data/package.json packages/data/
+COPY packages/scoring/package.json packages/scoring/
 COPY packages/server/package.json packages/server/
 COPY packages/web/package.json packages/web/
 RUN npm ci
@@ -13,6 +14,7 @@ WORKDIR /app
 ENV NODE_ENV=production PORT=8080
 COPY package.json package-lock.json ./
 COPY packages/data/package.json packages/data/
+COPY packages/scoring/package.json packages/scoring/
 COPY packages/server/package.json packages/server/
 COPY packages/web/package.json packages/web/
 RUN npm ci --omit=dev --workspace @airport-agent/server && npm cache clean --force
