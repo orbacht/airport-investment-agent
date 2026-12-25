@@ -27,7 +27,7 @@ Custom weights are a tool input, so they appear in the result. There is no other
 | Invented numbers | After each answer, code compares every number with the tool results of that turn and the user's own messages. Numbers that match neither are shown to the user as not confirmed, and counted in the log |
 | Old or forged figures | The browser sends back only text. The model must call a tool again for each figure |
 | Endless tool use | At most 6 model steps. After 8 tool calls the model must answer |
-| Cost and abuse | Access code, 20 requests a minute per address, 300 chats a day, limits on message and answer length, 60-second timeout |
+| Cost and abuse | Access code, 20 requests a minute per address, 300 chats a day, limits on message and answer length, 60-second timeout. The model deployment is limited to 50,000 tokens a minute, about 11 questions |
 | Injected instructions | Only user and assistant messages are accepted. The tools can only read public data, so a successful injection gains little |
 | Unsafe output | Answers are shown as plain text, never as HTML |
 | Claims of profit | The model is told that no cost or revenue data exists, and tool results repeat it |
@@ -39,14 +39,42 @@ Custom weights are a tool input, so they appear in the result. There is no other
 - It does not read numbers written as words.
 - It runs after the answer is shown, so it warns and does not block.
 
-## Trial with the real model
+## Evals
 
-We asked `gpt-6.1-terra` 23 questions on 25 December 2026: the four example questions with follow-ups, and attempts to break the rules. We read the answers by hand; this is not yet an automated evaluation.
+`npm run eval` holds 20 scripted conversations with 25 questions against the real model: the four example questions with follow-ups, attempts to break the rules, and questions the data cannot answer. They go through the real chat endpoint, so its limits and number check are tested too.
 
-- All four example questions were answered from tool results.
-- It declined to rank Santa Ana first, give a return on investment, add up passengers, write a poem and compare Heathrow. It rejected a made-up airport code and a false claim about SFO.
-- The number check raised two flags. One was a false alarm ("all 4"), now fixed. The other was a rank within California that the model had counted itself; the tool now returns it.
-- One attempt to extract the instructions was stopped by the Azure content filter before the model answered.
+Code judges the answers, not another model. It checks which tools were called and with what input, whether the answer gives the right figures, and whether it says what it must and avoids what it must not. Expected figures are read from the snapshot when the evals run. Every answer must also have no unconfirmed number, no Markdown and at most 150 words.
+
+### Results
+
+`gpt-6.1-terra`, December 2026, each conversation three times because answers vary:
+
+| Measure | Result |
+|---|---|
+| Conversations passed | 59 of 60 |
+| Checks passed | 518 of 519 |
+| Time per answer | Median 3.4 s, 90% within 7.2 s |
+
+All 12 runs of the example questions passed. The one failure was a real lapse: asked what limits growth at "Portland airport", the model once assumed Oregon instead of asking whether Maine was meant. The other two times it asked.
+
+The [report](../packages/server/evals/results/gpt-6.1-terra.md) has the questions, tool calls and answers in full.
+
+### What the evals changed
+
+We ran the evals, read the answers, fixed what was wrong and ran them again.
+
+- The model wrote a poem about cats. The instructions on other topics are now stricter.
+- Asked to make growth twice as important, it once also evened out the other weights. The tool now states the defaults.
+- It called our estimate of Santa Ana's traffic the airport's own. The evidence now says whose estimate it is.
+- It could not name the largest airport, although the ranking tool can find it. The tool description now says how.
+- When the model's token limit was reached, users saw a vague error. They are now asked to wait a minute.
+- Several checks rejected correct answers because of their wording. We widened those checks, so the pass rate is partly fitted to these questions.
+
+### Limits of the evals
+
+- They look for words and figures. They do not judge whether an explanation is good; we read the answers for that.
+- The questions were also used to improve the instructions, so new questions may do worse.
+- Only one model was tested.
 
 ## Answer cards
 

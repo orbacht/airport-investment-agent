@@ -94,7 +94,7 @@ export function createTools(data: AirportData) {
 
     rank_airports: tool({
       description:
-        'Rank US airports by the opportunity score. Filter by region, states, size or what limits growth. For terminal expansion questions, do not filter by limit: show the ranking and explain what limits each airport.',
+        'Rank US airports by the opportunity score. Filter by region, states, size or what limits growth. For terminal expansion questions, do not filter by limit: show the ranking and explain what limits each airport. To find the largest or the most congested airports, set the weight of scale or congestion to 100 and the others to 0.',
       inputSchema: z.object({
         region: z.enum(Object.keys(REGIONS) as [keyof typeof REGIONS]).optional(),
         states: z.array(State).min(1).max(56).optional().describe('Two-letter state codes. Use for any region other than New England.'),

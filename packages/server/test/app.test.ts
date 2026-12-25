@@ -190,10 +190,13 @@ it('compresses static files when the browser allows it', async () => {
   await new Promise((resolve) => app.close(resolve));
 });
 
-it('asks the user to wait when the model limit is reached', async () => {
+it.each([
+  new APICallError({ message: 'Too many requests', url: 'https://example.test', requestBodyValues: {}, statusCode: 429, isRetryable: false }),
+  new Error('Your requests have exceeded token rate limit.'),
+])('asks the user to wait when the model limit is reached: %s', async (error) => {
   const limited = new MockLanguageModelV4({
     doStream: async () => {
-      throw new APICallError({ message: 'rate limit', url: 'https://example.test', requestBodyValues: {}, statusCode: 429, isRetryable: false });
+      throw error;
     },
   });
   await start(limited);
@@ -202,5 +205,7 @@ it('asks the user to wait when the model limit is reached', async () => {
     headers: { 'x-access-code': CODE },
     body: JSON.stringify({ messages: [{ role: 'user', parts: [{ type: 'text', text: 'Hi' }] }] }),
   });
-  expect(await response.text()).toContain(BUSY);
+  const errors = (await response.text()).split('\n').filter((l) => l.includes('"type":"error"'));
+  expect(errors).toHaveLength(1);
+  expect(errors[0]).toContain(BUSY);
 });

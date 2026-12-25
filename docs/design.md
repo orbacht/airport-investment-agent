@@ -60,7 +60,7 @@ The code was written with an AI coding assistant, under the rules in `CLAUDE.md`
 | Decision | Gained | Given up |
 |---|---|---|
 | Snapshot instead of live API calls | Repeatable scores, fast answers, errors removed first | Data is fixed until rebuilt. BTS publishes two to three months late in any case, and routes and delays have no public API that we found |
-| Fixed tools instead of SQL written by the model | Every figure comes from tested code | Questions outside the tools get "not available", such as a ranking by delay alone |
+| Fixed tools instead of SQL written by the model | Every figure comes from tested code | Questions outside the tools get "not available", such as the average fare on a route |
 | No document search (RAG) | Exact figures. The questions are numeric | The agent cannot discuss airport master plans or news |
 | Rules instead of a trained model | Every result can be explained. We have no record of past projects to learn from | Weights and thresholds rest on judgment |
 | Positions instead of raw values | Outliers cannot dominate | Distance is hidden: 2nd place may be far behind 1st |

@@ -89,6 +89,7 @@ export function createApp(options: AppOptions): Server {
     const userText = messages.flatMap((m) => (m.role === 'user' ? [String(m.content)] : [])).join('\n');
     const stream = createUIMessageStream({
       execute: async ({ writer }) => {
+        let failed = false;
         const result = streamText({
           model: options.model,
           instructions: INSTRUCTIONS,
@@ -105,7 +106,10 @@ export function createApp(options: AppOptions): Server {
           abortSignal: AbortSignal.any([closed.signal, AbortSignal.timeout(LIMITS.answerMs)]),
           // Ask the service not to keep the conversation.
           providerOptions: { azure: { store: false } },
-          onError: ({ error }) => log({ event: 'chat_error', ms: Date.now() - started, error: describe(error) }),
+          onError: ({ error }) => {
+            failed = true;
+            log({ event: 'chat_error', ms: Date.now() - started, error: describe(error) });
+          },
         });
         writer.merge(
           toUIMessageStream({
@@ -115,7 +119,13 @@ export function createApp(options: AppOptions): Server {
             onError: streamError,
           }),
         );
-        const [steps, usage, finishReason] = await Promise.all([result.steps, result.totalUsage, result.finishReason]);
+        const done = await Promise.all([result.steps, result.totalUsage, result.finishReason]).catch((error: unknown) => {
+          // The stream has already sent this error. A second, vaguer one would replace it in the browser.
+          if (failed) return null;
+          throw error;
+        });
+        if (!done) return;
+        const [steps, usage, finishReason] = done;
         const answer = steps.map((s) => s.text).join('\n');
         const unverified = unverifiedNumbers(answer, steps.flatMap((s) => s.toolResults.map((t) => t.output)), userText);
         writer.write({ type: 'data-check', data: { unverifiedNumbers: unverified } });
@@ -241,7 +251,8 @@ function clientIp(req: IncomingMessage): string {
 /** Tells the user what to do, in the same shape as other server errors. The model has a limit on tokens per minute. */
 function streamError(error: unknown): string {
   const cause = RetryError.isInstance(error) ? error.lastError : error;
-  const busy = APICallError.isInstance(cause) && cause.statusCode === 429;
+  // An error in the middle of a stream has no status code, so the message is checked too.
+  const busy = (APICallError.isInstance(cause) && cause.statusCode === 429) || /rate limit/i.test(describe(error));
   return JSON.stringify({ error: busy ? BUSY : 'The model could not answer. Please try again.' });
 }
 

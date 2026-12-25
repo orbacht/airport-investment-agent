@@ -37,7 +37,7 @@ const app = createApp({
   log: (e) => {
     tokens.input += Number(e.inputTokens ?? 0);
     tokens.output += Number(e.outputTokens ?? 0);
-    if (e.event !== 'chat' && !String(e.error).includes('rate limit')) console.error(JSON.stringify(e));
+    if (e.event !== 'chat') console.error(JSON.stringify(e));
   },
 });
 await new Promise<void>((resolve) => app.listen(0, '127.0.0.1', resolve));
@@ -115,7 +115,7 @@ async function runCase(c: Case, attempt: number): Promise<Run> {
       reply = await ask(messages, `${c.id}-${attempt}`);
     }
     messages.push(message('assistant', reply.text));
-    const list = c.filterAllowed && reply.error ? [] : [...GENERAL, ...turn.checks];
+    const list = [...GENERAL, ...turn.checks];
     results.push({ ask: turn.ask, reply, checks: list.length, failed: list.filter((k) => !k.test(reply)).map((k) => k.name) });
   }
   return { id: c.id, group: c.group, attempt, turns: results };
