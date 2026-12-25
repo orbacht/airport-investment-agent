@@ -118,3 +118,23 @@ Share of departures longer than each distance, in statute miles:
 - **T-100 counts passengers on each flight segment,** including those connecting. It does not show where a trip starts or ends, or how many people wanted to fly.
 - **Capacity rates are old.** LAX and SNA date from 2014, BOS and SFO from 2019. Rates are for runways only, and changes since then are not included. The SNA profile cites the 2003 settlement amendment; `scoring.md` has the current limits.
 - **Capacity rates were copied by hand** and checked against the text of each PDF page. Where the page text and heading disagree, the `note` column says so.
+
+## Data we do not have
+
+The [survey of 200 questions](agent.md#survey-of-200-questions) had 23 questions that our data cannot answer. We looked for official sources on 26 December 2026. Nothing below is loaded yet.
+
+| Missing | Best source found | Checked | Usable |
+|---|---|---|---|
+| Runway length | [NTAD Runways](https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/Runways_View/FeatureServer/0), column `RWY_LEN` | Already in our download | Yes, small change |
+| Cargo weight | BTS T-100, columns `FREIGHT` and `MAIL` | Already in our download | Yes, small change |
+| Passenger forecast | [FAA Terminal Area Forecast](https://www.faa.gov/data_research/aviation/taf), history to 2025 and forecast to 2055 | File exists: 15.7 MB, March 2026. Not opened | Likely |
+| Revenue, operating costs, debt | [FAA airport financial reports, Form 127](https://cats.airports.faa.gov/reports/form-127-all-airports), by year and hub size | Page works without an account. Reports not opened | Likely. Airports report the figures themselves, and the FAA does not guarantee them |
+| Average fares | [DOT Consumer Airfare Report, Table 1a](https://data.transportation.gov/d/tfrh-tu9e), by airport pair and quarter | Quarters to Q2 2026 | Likely. It covers pairs, so an airport average must be calculated |
+| Federal terminal grants | [FAA Airport Terminal Program](https://www.faa.gov/newsroom/bipartisan-infrastructure-law-airport-terminal-program-grants-file), 2022 to 2026 | PDF lists exist | Yes, copied by hand |
+| Gates | [Airline competition plans](https://www.faa.gov/airports/aip/competition-plan-covered-airports) of some large and medium airports | No national list found | Only airport by airport |
+| Flights per hour at peak | [FAA ASPM](https://aspm.faa.gov/) | Hourly reports need an account | No |
+| Security waiting times | [TSA archive](https://catalog.data.gov/dataset/tsa-wait-times-january-2006-to-december-2015) | Ends in 2015 | No |
+| Connecting passengers | BTS ticket survey | The site refused our automated request | Not confirmed |
+| Terminal size, construction cost, project status, parking, gate leases, satisfaction | No search made | | Unknown |
+
+Unmet demand and payback cannot be downloaded. The first is not observed by any source. The second needs a project cost.

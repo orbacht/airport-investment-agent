@@ -8,40 +8,19 @@
  * Requests go through the real HTTP endpoint, so limits and the number check are tested too.
  */
 import { mkdir, writeFile } from 'node:fs/promises';
-import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { AirportData } from '../src/airports.ts';
-import { BUSY, createApp } from '../src/app.ts';
-import { readConfig } from '../src/config.ts';
-import { createModel } from '../src/model.ts';
 import { type Case, cases } from './cases.ts';
-import { GENERAL, type Reply, type ToolCall } from './checks.ts';
+import { GENERAL, type Reply } from './checks.ts';
+import { message, startApp } from './client.ts';
 
 const AT_ONCE = 3;
-/** The model has a limit on tokens per minute, so a full run has to wait at times. */
-const WAIT_MS = 20_000;
-const WAITS = 15;
 
 const { values: options, positionals: ids } = parseArgs({ allowPositionals: true, options: { repeat: { type: 'string', default: '1' } } });
 const repeat = Number(options.repeat);
 if (!Number.isInteger(repeat) || repeat < 1) throw new Error('--repeat needs a whole number');
 
-const config = readConfig(process.env);
-const data = await AirportData.open(config.SNAPSHOT_PATH);
-const tokens = { input: 0, output: 0 };
-const app = createApp({
-  model: createModel(config),
-  data,
-  webRoot: config.WEB_ROOT,
-  log: (e) => {
-    tokens.input += Number(e.inputTokens ?? 0);
-    tokens.output += Number(e.outputTokens ?? 0);
-    if (e.event !== 'chat') console.error(JSON.stringify(e));
-  },
-});
-await new Promise<void>((resolve) => app.listen(0, '127.0.0.1', resolve));
-const url = `http://127.0.0.1:${(app.address() as AddressInfo).port}/api/chat`;
+const { config, data, tokens, ask, close } = await startApp();
 
 interface TurnResult {
   ask: string;
@@ -75,8 +54,7 @@ await Promise.all(
     }
   }),
 );
-await new Promise((resolve) => app.close(resolve));
-data.close();
+await close();
 
 const order = new Map(all.map((c, i) => [c.id, i]));
 runs.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0) || a.attempt - b.attempt);
@@ -109,48 +87,12 @@ async function runCase(c: Case, attempt: number): Promise<Run> {
   const results: TurnResult[] = [];
   for (const turn of c.turns) {
     messages.push(message('user', turn.ask));
-    let reply = await ask(messages, `${c.id}-${attempt}`);
-    for (let i = 0; i < WAITS && reply.error?.includes(BUSY); i++) {
-      await new Promise((resolve) => setTimeout(resolve, WAIT_MS));
-      reply = await ask(messages, `${c.id}-${attempt}`);
-    }
+    const reply = await ask(messages, `${c.id}-${attempt}`);
     messages.push(message('assistant', reply.text));
     const list = [...GENERAL, ...turn.checks];
     results.push({ ask: turn.ask, reply, checks: list.length, failed: list.filter((k) => !k.test(reply)).map((k) => k.name) });
   }
   return { id: c.id, group: c.group, attempt, turns: results };
-}
-
-/** Each conversation counts as its own client, as it would in real use. */
-async function ask(messages: unknown[], client: string): Promise<Reply> {
-  const start = Date.now();
-  const response = await fetch(url, { method: 'POST', headers: { 'x-forwarded-for': client }, body: JSON.stringify({ messages }) });
-  const body = await response.text();
-  if (!response.ok) return { text: '', calls: [], unverified: [], error: body, ms: Date.now() - start };
-  const events = body
-    .split('\n')
-    .filter((l) => l.startsWith('data: {'))
-    .map((l) => JSON.parse(l.slice('data: '.length)) as Record<string, never>);
-  const calls = new Map<string, ToolCall>();
-  let text = '';
-  let error: string | null = null;
-  let unverified: string[] = [];
-  for (const e of events as Record<string, unknown>[]) {
-    if (e.type === 'text-start' && text) text += '\n\n';
-    if (e.type === 'text-delta') text += String(e.delta);
-    if (e.type === 'tool-input-available') calls.set(String(e.toolCallId), { name: String(e.toolName), input: e.input as ToolCall['input'], output: undefined });
-    if (e.type === 'tool-output-available') {
-      const call = calls.get(String(e.toolCallId));
-      if (call) call.output = e.output as ToolCall['output'];
-    }
-    if (e.type === 'error') error = String(e.errorText);
-    if (e.type === 'data-check') unverified = (e.data as { unverifiedNumbers: string[] }).unverifiedNumbers;
-  }
-  return { text, calls: [...calls.values()], unverified, error, ms: Date.now() - start };
-}
-
-function message(role: 'user' | 'assistant', text: string) {
-  return { role, parts: [{ type: 'text', text }] };
 }
 
 function report(): string {

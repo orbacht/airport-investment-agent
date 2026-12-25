@@ -16,6 +16,7 @@
     "start": "npm run start --workspace @airport-agent/server",
     "score:report": "npm run report --workspace @airport-agent/scoring",
     "eval": "npm run eval --workspace @airport-agent/server --",
+    "survey": "npm run survey --workspace @airport-agent/server --",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "vitest run"
   },

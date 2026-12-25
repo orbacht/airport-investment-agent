@@ -19,6 +19,9 @@ docs/PLAN.md
 .env.*
 !.env.example
 .azure/
+
+# Full traces of the question survey
+packages/server/evals/traces/
 .claude/settings.local.json
 
 # Logs and OS files

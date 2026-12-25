@@ -11,6 +11,7 @@
     "dev": "node --watch --env-file-if-exists=../../.env src/main.ts",
     "start": "node --env-file-if-exists=../../.env src/main.ts",
     "eval": "node --env-file-if-exists=../../.env evals/run.ts",
+    "survey": "node --env-file-if-exists=../../.env evals/survey.ts",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
