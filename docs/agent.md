@@ -47,3 +47,22 @@ We asked `gpt-6.1-terra` 23 questions on 25 December 2026: the four example ques
 - It declined to rank Santa Ana first, give a return on investment, add up passengers, write a poem and compare Heathrow. It rejected a made-up airport code and a false claim about SFO.
 - The number check raised two flags. One was a false alarm ("all 4"), now fixed. The other was a rank within California that the model had counted itself; the tool now returns it.
 - One attempt to extract the instructions was stopped by the Azure content filter before the model answered.
+
+## Answer cards
+
+The browser fills each card directly from the tool results in the reply stream. The model writes the verdict above the card and cannot change a figure on it.
+
+| Tool | Card |
+|---|---|
+| `rank_airports` | Ranked list: score, limit, passengers and data confidence. It shows five airports, and the rest on tap |
+| `compare_airports` | Side by side table |
+| `airport_details` | What limits growth, with the score parts |
+| `flight_distances` | Long haul share for passenger, cargo and all flights |
+| `unmet_demand_signals` | Demand signals, the limit and the largest full routes |
+| `top_routes` | Largest routes |
+
+- Evidence, weights, caveats and sources open on tap.
+- A missing value shows as "Not available".
+- Follow-up buttons come from fixed rules in `packages/web/src/results.ts`, not from the model.
+- An answer shows at most three cards. A repeated call replaces the earlier card.
+- Tests build the card data from real tool results. The card layout itself was checked by hand at phone and desktop width.
