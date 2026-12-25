@@ -25,6 +25,10 @@ function CardView({ card, actions }: { card: Card; actions: CardActions }) {
       return <Distances result={card.result} />;
     case 'unmet_demand_signals':
       return <DemandSignals result={card.result} />;
+    case 'sort_airports':
+      return <Sorted result={card.result} />;
+    case 'airport_operations':
+      return <Operations result={card.result} />;
     case 'scoring_method':
       return <Method result={card.result} />;
     case 'report_options':
@@ -286,6 +290,100 @@ function DemandSignals({ result }: { result: Result<'unmet_demand_signals'> }) {
           <Routes routes={d.largestFullRoutes} />
         </>
       )}
+    </Frame>
+  );
+}
+
+const CAUSES = { airlinePct: 'Airline', severeWeatherPct: 'Severe weather', airTrafficSystemPct: 'Air traffic system', securityPct: 'Security', lateIncomingAircraftPct: 'Late incoming aircraft' } as const;
+
+function Sorted({ result }: { result: Result<'sort_airports'> }) {
+  const d = result.data;
+  const notes = [
+    d.order === 'highest' ? 'Highest first.' : 'Lowest first.',
+    ...(d.minDepartingPassengers > 0 ? [`Airports with at least ${count(d.minDepartingPassengers)} departing passengers.`] : []),
+  ];
+  return (
+    <Frame title={d.measure} subtitle={notes.join(' ')} result={result}
+      details={d.airportsWithoutValue > 0 && <p>{count(d.airportsWithoutValue)} airports have no data for this and are left out.</p>}>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b border-line text-muted">
+            <th scope="col" className="py-2 text-left font-normal">Airport</th>
+            <th scope="col" className="py-2 pl-3 text-right font-normal">Value</th>
+            <th scope="col" className="py-2 pl-3 text-right font-normal">Departing passengers</th>
+          </tr>
+        </thead>
+        <tbody>
+          {d.airports.map((a) => (
+            <tr key={a.code} className="border-b border-line last:border-0">
+              <th scope="row" className="py-2 text-left font-normal">{a.place}. <strong>{a.code}</strong> {a.city}, {a.state}</th>
+              <td className="py-2 pl-3 text-right tabular-nums">{a.value === null ? NA : `${number.format(a.value)}${d.unit}`}</td>
+              <td className="py-2 pl-3 text-right tabular-nums">{a.departingPassengers === null ? NA : count(a.departingPassengers)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Frame>
+  );
+}
+
+function Operations({ result }: { result: Result<'airport_operations'> }) {
+  const d = result.data;
+  const [now] = d.punctuality;
+  const cell = 'py-2 pl-3 text-right tabular-nums';
+  return (
+    <Frame title={`Airlines and operations at ${d.code}`} subtitle={d.name + '.'} result={result}
+      details={
+        <>
+          <p>Passengers by month: {d.passengersByMonth.map((m) => `${month(m.month)} ${count(m.passengers)}`).join('; ')}.</p>
+          {d.delayCauses && <p>Causes of delay minutes: {Object.entries(CAUSES).map(([k, label]) => `${label} ${percent(d.delayCauses?.[k as keyof typeof CAUSES] ?? null)}`).join('; ')}.</p>}
+          {d.punctuality.length > 1 && (
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-line text-muted">
+                  <th scope="col" className="py-2 text-left font-normal">Period</th>
+                  <th scope="col" className="py-2 pl-3 text-right font-normal">Late departures</th>
+                  <th scope="col" className="py-2 pl-3 text-right font-normal">Cancelled</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.punctuality.map((p) => (
+                  <tr key={p.period} className="border-b border-line last:border-0">
+                    <th scope="row" className="py-2 text-left font-normal">{p.period}</th>
+                    <td className={cell}>{percent(p.lateDeparturesPct)}</td>
+                    <td className={cell}>{percent(p.cancelledPct)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </>
+      }>
+      <dl className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Figure label="International passengers" value={percent(d.internationalPassengersPct)} />
+        <Figure label="Destinations" value={count(d.destinations)} />
+        <Figure label="Flights cancelled" value={percent(now?.cancelledPct ?? null)} />
+        <Figure label="Late arrivals" value={percent(now?.lateArrivalsPct ?? null)} />
+      </dl>
+      <h3 className="mb-1 text-sm font-medium">Largest airlines by passengers</h3>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b border-line text-muted">
+            <th scope="col" className="py-2 text-left font-normal">Airline</th>
+            <th scope="col" className="py-2 pl-3 text-right font-normal">Passengers</th>
+            <th scope="col" className="py-2 pl-3 text-right font-normal">Share</th>
+          </tr>
+        </thead>
+        <tbody>
+          {d.largestAirlines.map((a) => (
+            <tr key={a.airline} className="border-b border-line last:border-0">
+              <th scope="row" className="py-2 text-left font-normal">{a.airline}</th>
+              <td className={cell}>{count(a.passengers)}</td>
+              <td className={cell}>{percent(a.sharePct)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </Frame>
   );
 }

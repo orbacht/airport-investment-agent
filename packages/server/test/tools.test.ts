@@ -114,3 +114,40 @@ it('gives every successful result a period and sources', async () => {
     expect(r.sources.length).toBeGreaterThan(0);
   }
 });
+
+it('gives airlines, regular destinations, punctuality and delay causes', async () => {
+  const r = await run('airport_operations', { code: 'DAL' });
+  expect(r.data.largestAirlines[0]).toMatchObject({ airline: 'Southwest Airlines Co.' });
+  expect(r.data.passengersByMonth).toHaveLength(12);
+  expect(r.data.punctuality.map((p: { period: string }) => p.period)).toEqual(['2025-10 to 2026-09', '2019', '2022', '2023', '2024', '2025']);
+  const causes = Object.values(r.data.delayCauses as Record<string, number>);
+  expect(causes.reduce((a, b) => a + b, 0)).toBeCloseTo(100, 0);
+});
+
+it('leaves out one-off flights when it counts destinations, and keeps missing on-time data empty', async () => {
+  const r = await run('airport_operations', { code: 'HVN' });
+  expect(r.data.airlinesWithWeeklyFlights).toBe(2);
+  expect(r.data.destinations).toBe((await run('top_routes', { code: 'HVN' })).data.destinations);
+  expect(r.data.delayCauses).toBeNull();
+});
+
+it('sorts by one measured value, and leaves out airports without it', async () => {
+  const taxi = await run('sort_airports', { measure: 'taxiOutMinutes', minDepartingPassengers: 5_000_000 });
+  expect(taxi.data.airports[0].code).toBe('ORD');
+  const smallest = await run('sort_airports', { measure: 'departingPassengers', order: 'lowest', limit: 3 });
+  const values = smallest.data.airports.map((a: { value: number }) => a.value);
+  expect(values).toEqual([...values].sort((a, b) => a - b));
+  const late = await run('sort_airports', { measure: 'lateDepartures' });
+  expect(late.data.airportsWithoutValue).toBeGreaterThan(50);
+});
+
+it('finds an airport by city and full state name', async () => {
+  for (const [query, code] of [['Burlington, Vermont', 'BTV'], ['Portland Oregon', 'PDX'], ['Portland Maine', 'PWM'], ['Manchester New Hampshire', 'MHT']]) {
+    expect((await run('find_airport', { query })).data[0].code).toBe(code);
+  }
+});
+
+it('accepts the four-letter international form of a mainland code', async () => {
+  expect((await run('airport_details', { code: 'KBOS' })).data.code).toBe('BOS');
+  expect((await run('airport_details', { code: 'KQQQ' })).ok).toBe(false);
+});

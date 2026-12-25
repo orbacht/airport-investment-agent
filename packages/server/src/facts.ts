@@ -3,6 +3,9 @@ import type { DistanceRow } from './airports.ts';
 
 /** Period, sources and caveats that go with every result, in the chat and in the Excel report. */
 export const PERIOD = `${WINDOW.from} to ${WINDOW.to}`;
+export const MONTHS_IN_PERIOD = 12;
+/** Below this many departing passengers an airport is called small. */
+export const SMALL_AIRPORT = 1_000_000;
 
 export type Source = { name: string; url: string };
 
@@ -21,6 +24,9 @@ export const CAVEATS = {
   onTime: 'Delay data covers domestic flights of the larger US airlines only.',
   shutdown: 'The FAA ordered temporary flight cuts at 40 busy airports from 7 to 17 November 2025, inside this period.',
   gaps: 'Some airlines have missing reports, so totals at this airport are understated.',
+  operating: 'Passengers belong to the airline that flew the plane, so regional partners of a large airline appear under their own names.',
+  causes: 'Delay causes are shares of delay minutes, for flights that arrived 15 or more minutes late. Severe weather is separate from ordinary bad weather, which counts under the air traffic system.',
+  destinations: 'A destination counts when it had at least 52 flights in the period, about one a week.',
   segments: 'Passengers are counted on each flight, including those who connect.',
 } as const;
 
@@ -41,6 +47,9 @@ export function longerThan(rows: readonly DistanceRow[], types: readonly Distanc
     }),
   };
 }
+
+/** One flight a week over the period. Fewer flights are charters or one-offs, not a regular destination. */
+export const REGULAR_FLIGHTS = 52;
 
 export const FLIGHT_GROUPS = {
   passenger: ['passenger'],

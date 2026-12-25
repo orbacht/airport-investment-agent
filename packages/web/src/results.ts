@@ -81,6 +81,14 @@ export function followUps(cards: readonly Card[]): string[] {
       const { code } = card.result.data;
       return [`What are the largest passenger routes from ${code}?`, `What limits growth at ${code}?`];
     }
+    case 'sort_airports': {
+      const [first] = card.result.data.airports;
+      return first ? [`What limits growth at ${first.code}?`, 'Which airports have the highest opportunity score?'] : [];
+    }
+    case 'airport_operations': {
+      const { code } = card.result.data;
+      return [`What are the largest routes from ${code}?`, `What limits growth at ${code}?`];
+    }
     case 'unmet_demand_signals':
     case 'top_routes': {
       const { code } = card.result.data;

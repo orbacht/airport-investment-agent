@@ -34,3 +34,7 @@ describe('unverifiedNumbers', () => {
     expect(check('Your cutoff of 4,200 miles is unusual.')).toEqual(['4,200']);
   });
 });
+
+it('accepts the length of the period, which every tool result holds', () => {
+  expect(unverifiedNumbers('Passengers grew in the latest 12 months.', [{ ok: true, monthsInPeriod: 12 }], '')).toEqual([]);
+});
