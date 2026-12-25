@@ -83,3 +83,15 @@ Santa Ana's limit is 12.2 million passengers a year from 2026 through 2030. It i
 | ANC | 51.5 | 203 | 171 to 242 | Unclear | Low |
 
 In New England, the highest scores with a likely terminal limit are Bangor (79.3), New Haven (71.8, low confidence), Portsmouth (69.7) and Portland, Maine (66.9). Boston scores 73.7 but is limited by its runways.
+
+## What-if simulator
+
+`packages/scoring/src/simulate.ts` answers one question: if airlines added flights here, how many passengers would that bring, and would the flights fit? It is arithmetic on the user's assumptions, not a forecast.
+
+- Added passengers a year = extra daily departures × 365 × seats per flight × share of seats filled.
+- Seats and share filled start from the airport's own average in the data period. The number of extra flights is only an example, about 10% of current departures and at most 10.
+- Each extra departure also adds an arrival, so it counts twice on the runways.
+- The first matching result wins: over a yearly passenger limit, another official limit on flights, over 100% of the poor-weather runway rate, 85% or more of a yearly limit, no FAA runway rate, 70% or more of the runway rate, and otherwise room on the runways.
+- It never says that the terminal has room, because no source has gate or terminal data.
+
+The side panel runs this code and the ranking in the browser, without a model call. A test checks that the panel and the chat give the same scores and order. When the chosen weights rest mostly on data an airport lacks, the airport has no score, and the panel shows how many were left out.

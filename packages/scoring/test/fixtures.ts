@@ -10,6 +10,7 @@ export const airport = (over: Partial<AirportMetrics> = {}): AirportMetrics => (
   tier: 1,
   hubSize: 'medium',
   passengers: 3_000_000,
+  passengerDepartures: 30_000,
   growthLastYearPct: 3,
   growthSince2019Pct: 15,
   loadFactorPct: 82,

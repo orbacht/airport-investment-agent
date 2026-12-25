@@ -22,7 +22,7 @@ export const THRESHOLDS = {
   steadyGrowthPct: -3,
 } as const;
 
-const OPERATING_HOURS = 16;
+export const OPERATING_HOURS = 16;
 
 export interface Diagnosis {
   code: string;

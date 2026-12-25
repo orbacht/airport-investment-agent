@@ -28,6 +28,13 @@ export interface RouteRow {
   departures: number;
 }
 
+/** Everything the side panel needs, so it can rank and simulate without more requests. */
+export interface PanelData {
+  period: { from: string; to: string };
+  airports: (ComponentScores & { lat: number | null; lon: number | null })[];
+  relievers: { code: string; name: string; lat: number; lon: number }[];
+}
+
 export interface SnapshotInfo {
   routesThrough: string;
   airports: number;
@@ -104,6 +111,19 @@ export class AirportData {
       })
       .sort((a, b) => (size.get(b.code) ?? -1) - (size.get(a.code) ?? -1) || a.code.localeCompare(b.code))
       .slice(0, limit);
+  }
+
+  panel(): PanelData {
+    return {
+      period: WINDOW,
+      airports: this.scored.map((s) => {
+        const airport = this.#airports.get(s.metrics.code);
+        return { ...s, lat: airport?.lat ?? null, lon: airport?.lon ?? null };
+      }),
+      relievers: [...this.#airports.values()].flatMap(({ code, name, lat, lon, serviceLevel }) =>
+        serviceLevel === 'R' && lat !== null && lon !== null ? [{ code, name, lat, lon }] : [],
+      ),
+    };
   }
 
   /** FAA-designated reliever airports within the given distance, nearest first. */

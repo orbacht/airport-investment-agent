@@ -6,6 +6,7 @@ COPY packages/scoring/package.json packages/scoring/
 COPY packages/server/package.json packages/server/
 COPY packages/web/package.json packages/web/
 RUN npm ci
+COPY packages/scoring/src packages/scoring/src
 COPY packages/web packages/web
 RUN npm run build
 

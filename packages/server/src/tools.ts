@@ -1,5 +1,5 @@
 import {
-  type AirportMetrics, applyWeights, type ComponentScores, DEFAULT_WEIGHTS, diagnose, type RankedAirport, rankAirports, rankStability,
+  type AirportMetrics, applyWeights, type ComponentScores, DEFAULT_WEIGHTS, diagnose, type RankedAirport, rankAirports, rankStability, REGIONS,
 } from '@airport-agent/scoring';
 import { PRIOR_WINDOW, WINDOW } from '@airport-agent/scoring/metrics';
 import { tool } from 'ai';
@@ -38,10 +38,6 @@ const Weights = z
   .object({ growth: Weight, loadFactor: Weight, congestion: Weight, scale: Weight })
   .refine((w) => w.growth + w.loadFactor + w.congestion + w.scale > 0, 'At least one weight must be above zero.')
   .describe('Relative importance of each score part. Use only when the user asks for other weights.');
-
-export const REGIONS = {
-  'New England': ['CT', 'MA', 'ME', 'NH', 'RI', 'VT'],
-} as const;
 
 const State = z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, 'Use a two-letter state code.');
 

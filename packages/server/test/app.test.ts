@@ -164,3 +164,28 @@ it('refuses to start in production without an access code', () => {
   expect(() => readConfig(env)).toThrow(/ACCESS_CODE/);
   expect(readConfig({ ...env, ACCESS_CODE: 'long-enough-code' }).PORT).toBe(8080);
 });
+
+describe('GET /api/airports', () => {
+  it('needs the access code', async () => {
+    expect((await fetch(`${base}/api/airports`)).status).toBe(401);
+  });
+
+  it('returns every scored airport and the relievers', async () => {
+    const response = await fetch(`${base}/api/airports`, { headers: { 'x-access-code': CODE } });
+    const body = (await response.json()) as ReturnType<AirportData['panel']>;
+    expect(body.airports).toHaveLength(data.info.airports);
+    expect(body.relievers.length).toBeGreaterThan(100);
+    expect(body.airports.find((a) => a.metrics.code === 'SFO')).toMatchObject({ metrics: { state: 'CA' }, lat: expect.closeTo(37.6, 0) });
+  });
+});
+
+it('compresses static files when the browser allows it', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'web-'));
+  await writeFile(path.join(dir, 'index.html'), '<p>hello</p>'.repeat(50));
+  const app = createApp({ model, webRoot: dir, data, log: () => {} });
+  await new Promise<void>((resolve) => app.listen(0, resolve));
+  const response = await fetch(`http://127.0.0.1:${(app.address() as AddressInfo).port}/`, { headers: { 'accept-encoding': 'gzip' } });
+  expect(response.headers.get('content-encoding')).toBe('gzip');
+  expect(await response.text()).toBe('<p>hello</p>'.repeat(50));
+  await new Promise((resolve) => app.close(resolve));
+});

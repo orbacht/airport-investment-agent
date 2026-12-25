@@ -2,6 +2,7 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import path from 'node:path';
+import { createGzip, gzipSync } from 'node:zlib';
 import {
   createUIMessageStream, isStepCount, type LanguageModel, type ModelMessage, pipeUIMessageStreamToResponse, streamText, toUIMessageStream,
 } from 'ai';
@@ -51,6 +52,8 @@ const TYPES: Record<string, string> = {
   '.woff2': 'font/woff2',
 };
 
+const COMPRESSED = new Set(['.html', '.js', '.css', '.svg', '.json']);
+
 const SECURITY_HEADERS = {
   'Content-Security-Policy':
     "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
@@ -64,11 +67,17 @@ export function createApp(options: AppOptions): Server {
   const perClient = new RateLimiter(LIMITS.perClientPerMinute, 60_000);
   const perDay = new RateLimiter(LIMITS.chatsPerDay, 24 * 60 * 60_000);
 
-  async function chat(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const panel = gzipSync(JSON.stringify(options.data.panel()));
+
+  function authorize(req: IncomingMessage): void {
     if (!perClient.allow(clientIp(req))) throw new HttpError(429, 'Too many messages. Please wait a minute.');
     if (options.accessCode && !codeMatches(header(req, 'x-access-code'), options.accessCode)) {
       throw new HttpError(401, 'The access code is missing or wrong.');
     }
+  }
+
+  async function chat(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    authorize(req);
     const messages = toModelMessages(await readJson(req));
     if (!perDay.allow('all')) throw new HttpError(429, 'The daily message limit is reached. Please try again tomorrow.');
 
@@ -133,6 +142,12 @@ export function createApp(options: AppOptions): Server {
       if (req.method !== 'POST') throw new HttpError(405, 'Use POST.');
       return chat(req, res);
     }
+    if (url.pathname === '/api/airports') {
+      if (req.method !== 'GET') throw new HttpError(405, 'Use GET.');
+      authorize(req);
+      res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': 'application/json', 'Content-Encoding': 'gzip', 'Cache-Control': 'no-store' });
+      return void res.end(panel);
+    }
     if (url.pathname.startsWith('/api/')) throw new HttpError(404, 'Not found.');
     if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Use GET.');
     return sendFile(res, options.webRoot, url.pathname);
@@ -191,15 +206,19 @@ async function sendFile(res: ServerResponse, root: string, pathname: string): Pr
   if (!file.startsWith(path.resolve(root) + path.sep)) throw new HttpError(404, 'Not found.');
   const info = await stat(file).catch(() => undefined);
   if (!info?.isFile()) throw new HttpError(404, 'Not found.');
+  const gzip = COMPRESSED.has(path.extname(file)) && /\bgzip\b/.test(header(res.req, 'accept-encoding') ?? '');
   res.writeHead(200, {
     ...SECURITY_HEADERS,
     'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream',
-    'Content-Length': info.size,
+    ...(gzip ? { 'Content-Encoding': 'gzip' } : { 'Content-Length': info.size }),
+    Vary: 'Accept-Encoding',
     // Vite puts a content hash in every name under /assets.
     'Cache-Control': relative.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
   });
   if (res.req.method === 'HEAD') return void res.end();
-  createReadStream(file).on('error', () => res.destroy()).pipe(res);
+  const content = createReadStream(file).on('error', () => res.destroy());
+  if (gzip) content.pipe(createGzip()).pipe(res);
+  else content.pipe(res);
 }
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {

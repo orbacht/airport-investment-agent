@@ -30,7 +30,7 @@ export function App() {
   const badCode = useCallback(() => saveCode(''), [saveCode]);
 
   return (
-    <div className="mx-auto flex h-dvh max-w-3xl flex-col px-4 text-slate-900">
+    <div className="mx-auto flex h-dvh max-w-3xl flex-col px-4 lg:max-w-7xl text-slate-900">
       <header className="border-b border-slate-200 py-4">
         <h1 className="text-lg font-semibold">Airport Investment Intelligence</h1>
         <p className="text-sm text-slate-600">

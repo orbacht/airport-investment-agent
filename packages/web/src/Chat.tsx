@@ -2,6 +2,7 @@ import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport } from 'ai';
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Cards } from './cards.tsx';
+import { Panel } from './panel/Panel.tsx';
 import { type AgentMessage, cardsOf, followUps, textOf, unverifiedOf } from './results.ts';
 
 const MAX_CHARS = 2000;
@@ -40,6 +41,7 @@ export function Chat({ code, onBadCode }: { code: string; onBadCode: () => void 
   );
   const { messages, sendMessage, status, stop, error } = useChat<AgentMessage>({ transport });
   const [input, setInput] = useState('');
+  const [panelOpen, setPanelOpen] = useState(false);
   const lastQuestion = useRef<HTMLDivElement>(null);
   const busy = status === 'submitted' || status === 'streaming';
 
@@ -61,7 +63,8 @@ export function Chat({ code, onBadCode }: { code: string; onBadCode: () => void 
   };
 
   return (
-    <>
+    <div className="flex min-h-0 flex-1 gap-6">
+    <div className="flex min-w-0 flex-1 flex-col">
       <main className="-mr-3 flex-1 [container-type:size] space-y-4 overflow-y-auto py-4 pr-3">
         {messages.length === 0 && (
           <section aria-label="Example questions" className="space-y-3">
@@ -87,7 +90,12 @@ export function Chat({ code, onBadCode }: { code: string; onBadCode: () => void 
         )}
         {error && <p role="alert" className="text-sm text-red-700">{errorText(error)}</p>}
       </main>
-      <form onSubmit={submit} className="flex gap-2 border-t border-slate-200 py-4">
+      <div className="border-t border-slate-200 pt-3 lg:hidden">
+        <button type="button" onClick={() => setPanelOpen(true)} className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm font-medium">
+          Open ranking, map and what-if
+        </button>
+      </div>
+      <form onSubmit={submit} className="flex gap-2 py-3 lg:border-t lg:border-slate-200 lg:py-4">
         <input aria-label="Message" value={input} maxLength={MAX_CHARS} onChange={(e) => setInput(e.target.value)}
           placeholder="Type a message" className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2" />
         {busy ? (
@@ -96,7 +104,13 @@ export function Chat({ code, onBadCode }: { code: string; onBadCode: () => void 
           <button type="submit" disabled={!input.trim()} className="rounded-lg bg-slate-900 px-4 py-2 text-white disabled:opacity-40">Send</button>
         )}
       </form>
-    </>
+    </div>
+      <Panel code={code} onBadCode={onBadCode} busy={busy} open={panelOpen} onClose={() => setPanelOpen(false)}
+        onAsk={(text) => {
+          setPanelOpen(false);
+          ask(text);
+        }} />
+    </div>
   );
 }
 

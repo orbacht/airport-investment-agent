@@ -10,9 +10,12 @@
   },
   "dependencies": {
     "@ai-sdk/react": "^4.0.216",
+    "@airport-agent/scoring": "^0.1.0",
     "ai": "^7.1.20",
+    "maplibre-gl": "^6.23.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "react-map-gl": "^8.2.0"
   },
   "devDependencies": {
     "@airport-agent/server": "0.1.0",

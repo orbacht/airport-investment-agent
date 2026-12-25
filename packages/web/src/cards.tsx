@@ -1,21 +1,9 @@
 import { type ReactNode, useState } from 'react';
 import type { Card, Limit, Result } from './results.ts';
-
-const LIMITS: Record<Limit, { label: string; color: string }> = {
-  terminal: { label: 'Terminal (inferred)', color: '#257de0' },
-  runway: { label: 'Runway or airspace', color: '#f47230' },
-  regulation: { label: 'Regulation', color: '#00b894' },
-  demand: { label: 'Weak demand', color: '#f2a600' },
-  unclear: { label: 'No clear limit', color: '#8a94a3' },
-};
+import { Bar, count, LimitTag, NA, number, oneDecimal, percent } from './shared.tsx';
 
 const SHORT_LIST = 5;
 
-const number = new Intl.NumberFormat('en-US');
-const oneDecimal = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
-const NA = 'Not available';
-const count = (n: number | null) => (n === null ? NA : number.format(n));
-const percent = (n: number | null) => (n === null ? NA : `${oneDecimal.format(n)}%`);
 const change = (n: number | null) => (n === null ? NA : `${n > 0 ? '+' : ''}${oneDecimal.format(n)}%`);
 const minutes = (n: number | null) => (n === null ? NA : `${oneDecimal.format(n)} min`);
 
@@ -315,16 +303,6 @@ function LimitSummary({ limit, meaning, confidence }: { limit: Limit; meaning: s
   );
 }
 
-function LimitTag({ limit }: { limit: Limit }) {
-  const { label, color } = LIMITS[limit];
-  return (
-    <span className="inline-flex items-center gap-1.5 text-slate-900">
-      <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
-      {label}
-    </span>
-  );
-}
-
 function Evidence({ title, evidence, limit }: { title: string; evidence: string[]; limit: { url: string } | null }) {
   return (
     <div>
@@ -340,15 +318,6 @@ function Figure({ label, value }: { label: string; value: string }) {
     <div className="flex flex-col-reverse justify-end">
       <dt className="text-sm text-slate-600">{label}</dt>
       <dd className="text-2xl font-semibold">{value}</dd>
-    </div>
-  );
-}
-
-/** A bar on a fixed scale from 0 to 100. */
-function Bar({ value, color = '#257de0' }: { value: number; color?: string }) {
-  return (
-    <div className="h-2.5 rounded-r bg-slate-100">
-      <div className="h-full rounded-r" style={{ width: `${Math.min(100, Math.max(0, value))}%`, backgroundColor: color }} />
     </div>
   );
 }

@@ -24,6 +24,7 @@ The result is one read-only DuckDB file, `data/snapshot.duckdb` (28.3 MB). Raw f
 | [FAA passenger boardings](https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger) | Excel | Calendar year 2025 | Boardings |
 | [OurAirports](https://davidmegginson.github.io/ourairports-data/airports.csv) | CSV | Downloaded 25 December 2026 | Coordinates, names, code matching |
 | [FAA Airport Capacity Profiles](https://www.faa.gov/airports/planning_capacity/profiles) | PDF, copied by hand | Published 2014 to 2019 | Hourly runway rates at 34 airports |
+| [US Census Bureau state outlines](https://tigerweb.geo.census.gov/arcgis/rest/services/Generalized_ACS2025/State_County/MapServer/8) | Public API | Generalized 5M layer, 2025 | Map background only. Bundled in `packages/web/src/panel/states.json`, simplified to 0.02 degrees |
 
 The `sources` table in the snapshot holds the links, retrieval times and limits, so the agent can cite them.
 
