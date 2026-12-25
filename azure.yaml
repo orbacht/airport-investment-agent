@@ -1,0 +1,14 @@
+name: airport-investment-agent
+infra:
+  provider: bicep
+  path: infra
+services:
+  app:
+    project: .
+    language: ts
+    host: containerapp
+    docker:
+      path: ./Dockerfile
+      context: .
+      # Builds in Azure Container Registry, so Docker is not needed locally.
+      remoteBuild: true

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "environmentName": { "value": "${AZURE_ENV_NAME}" },
+    "location": { "value": "${AZURE_LOCATION}" },
+    "principalId": { "value": "${AZURE_PRINCIPAL_ID}" },
+    "foundryResourceGroup": { "value": "${FOUNDRY_RESOURCE_GROUP}" },
+    "foundryAccount": { "value": "${FOUNDRY_ACCOUNT}" },
+    "alertEmail": { "value": "${BUDGET_ALERT_EMAIL=}" },
+    "accessCode": { "value": "${ACCESS_CODE}" },
+    "image": { "value": "${SERVICE_APP_IMAGE_NAME=}" }
+  }
+}

@@ -1,0 +1,13 @@
+# Send only what the image needs. Raw data alone is over 2 GB.
+*
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!packages
+!data
+data/*
+!data/snapshot.duckdb
+**/node_modules
+**/dist
+**/test
+**/.env*
