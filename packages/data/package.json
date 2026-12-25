@@ -6,6 +6,7 @@
   "scripts": {
     "download": "node src/download.ts",
     "build": "node src/build.ts",
+    "check": "node src/check.ts",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
