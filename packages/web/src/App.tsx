@@ -72,6 +72,14 @@ function Chat({ code, onBadCode }: { code: string; onBadCode: () => void }) {
       new DefaultChatTransport({
         api: '/api/chat',
         headers: code ? { 'x-access-code': code } : {},
+        // Only text goes back to the server. It ignores tool results from the browser anyway.
+        prepareSendMessagesRequest: ({ messages }) => ({
+          body: {
+            messages: messages
+              .map((m) => ({ role: m.role, parts: m.parts.filter((p) => p.type === 'text') }))
+              .filter((m) => m.parts.length > 0),
+          },
+        }),
         fetch: async (input, init) => {
           const response = await fetch(input, init);
           if (response.status === 401) onBadCode();
@@ -101,12 +109,17 @@ function Chat({ code, onBadCode }: { code: string; onBadCode: () => void }) {
     <>
       <main className="flex-1 space-y-4 overflow-y-auto py-4" aria-live="polite">
         {messages.length === 0 && (
-          <p className="text-slate-600">Say hello. The airport data tools are connected in the next version.</p>
+          <p className="text-slate-600">Ask about US airports: rankings, comparisons, long haul share or signs of unmet demand.</p>
         )}
         {messages.map((m) => (
           <div key={m.id} className={m.role === 'user' ? 'flex justify-end' : ''}>
             <div className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-4 py-2 ${m.role === 'user' ? 'bg-slate-900 text-white' : 'bg-slate-100'}`}>
-              {m.parts.map((p) => (p.type === 'text' ? p.text : '')).join('')}
+              {m.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('\n') || 'Looking up the data…'}
+              {unverified(m.parts).length > 0 && (
+                <p role="note" className="mt-2 text-sm text-amber-800">
+                  Not confirmed by our data: {unverified(m.parts).join(', ')}
+                </p>
+              )}
             </div>
           </div>
         ))}
@@ -125,6 +138,12 @@ function Chat({ code, onBadCode }: { code: string; onBadCode: () => void }) {
       </form>
     </>
   );
+}
+
+/** Numbers in the answer that no tool returned, as reported by the server. */
+function unverified(parts: { type: string }[]): string[] {
+  const check = parts.find((p) => p.type === 'data-check') as { data?: { unverifiedNumbers?: string[] } } | undefined;
+  return check?.data?.unverifiedNumbers ?? [];
 }
 
 /** The server sends errors as {"error": "..."}. */
