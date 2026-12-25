@@ -39,6 +39,15 @@ Custom weights are a tool input, so they appear in the result. There is no other
 - It does not read numbers written as words.
 - It runs after the answer is shown, so it warns and does not block.
 
+## Voice
+
+The microphone button turns speech into text in the message box, and "Read aloud" reads an answer. Both use the browser's own [Web Speech API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API), so voice adds no model, server code or dependency. The agent receives text, as before.
+
+- **Nothing is sent by voice alone.** Airport names are easy to mishear, so the user checks the text first.
+- **Warnings are spoken first.** If the answer has a number we could not confirm, the reading starts with it.
+- **Privacy:** some browsers send the audio to an online service. The page says so while it listens. Our server never receives audio.
+- **Support:** the microphone button is hidden where the browser has no speech recognition, such as Firefox on Android. Voice works in English only.
+
 ## Evals
 
 `npm run eval` holds 20 scripted conversations with 25 questions against the real model: the four example questions with follow-ups, attempts to break the rules, and questions the data cannot answer. They go through the real chat endpoint, so its limits and number check are tested too.

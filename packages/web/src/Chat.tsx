@@ -4,6 +4,7 @@ import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Cards } from './cards.tsx';
 import { Panel } from './panel/Panel.tsx';
 import { type AgentMessage, cardsOf, followUps, textOf, unverifiedOf } from './results.ts';
+import { canListen, canSpeak, spokenParts, useDictation, useSpeaker } from './voice.ts';
 
 const MAX_CHARS = 2000;
 
@@ -44,6 +45,8 @@ export function Chat({ code, onBadCode }: { code: string; onBadCode: () => void 
   const [panelOpen, setPanelOpen] = useState(false);
   const lastQuestion = useRef<HTMLDivElement>(null);
   const busy = status === 'submitted' || status === 'streaming';
+  const dictation = useDictation(setInput, MAX_CHARS);
+  const speaker = useSpeaker();
 
   // Keep the question at the top, so the answer is read from its start.
   // Braces matter: scrollIntoView returns a Promise in new browsers, and React would call it as a cleanup.
@@ -53,7 +56,10 @@ export function Chat({ code, onBadCode }: { code: string; onBadCode: () => void 
   }, [questions]);
 
   const ask = (text: string) => {
-    if (!busy) void sendMessage({ text });
+    if (busy) return;
+    dictation.cancel();
+    speaker.stop();
+    void sendMessage({ text });
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -80,7 +86,8 @@ export function Chat({ code, onBadCode }: { code: string; onBadCode: () => void 
               <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl bg-slate-900 px-4 py-2 text-white">{textOf(m)}</p>
             </div>
           ) : (
-            <Answer key={m.id} message={m} streaming={busy && i === messages.length - 1} latest={i === messages.length - 1} onAsk={ask} />
+            <Answer key={m.id} message={m} streaming={busy && i === messages.length - 1} latest={i === messages.length - 1} onAsk={ask}
+              speaking={speaker.speaking === m.id} onSpeak={(parts) => speaker.speak(m.id, parts)} onSilence={speaker.stop} />
           ),
         )}
         {messages.at(-1)?.role === 'user' && (
@@ -95,9 +102,36 @@ export function Chat({ code, onBadCode }: { code: string; onBadCode: () => void 
           Open ranking, map and what-if
         </button>
       </div>
+      {speaker.failed && (
+        <p role="alert" className="pt-2 text-sm text-red-700">This browser could not read the answer aloud.</p>
+      )}
+      {(dictation.listening || dictation.error) && (
+        <p role={dictation.error ? 'alert' : 'status'} className={`pt-2 text-sm ${dictation.error ? 'text-red-700' : 'text-slate-600'}`}>
+          {dictation.error ?? 'Listening. Check the text before you send it. Your browser may use an online service to recognize speech.'}
+        </p>
+      )}
       <form onSubmit={submit} className="flex gap-2 py-3 lg:border-t lg:border-slate-200 lg:py-4">
-        <input aria-label="Message" value={input} maxLength={MAX_CHARS} onChange={(e) => setInput(e.target.value)}
+        <input aria-label="Message" value={input} maxLength={MAX_CHARS} onChange={(e) => {
+          // Typing takes over, so late speech results cannot overwrite it.
+          dictation.cancel();
+          setInput(e.target.value);
+        }}
           placeholder="Type a message" className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2" />
+        {canListen && !busy && (
+          <button type="button" aria-label={dictation.listening ? 'Stop listening' : 'Speak your question'} aria-pressed={dictation.listening}
+            title={dictation.listening ? 'Stop listening' : 'Speak your question'}
+            onClick={() => {
+              if (dictation.listening) return dictation.finish();
+              speaker.stop();
+              dictation.start(input);
+            }}
+            className={`flex min-h-11 min-w-11 items-center justify-center rounded-lg border ${dictation.listening ? 'border-red-700 bg-red-700 text-white' : 'border-slate-300 hover:bg-slate-100'}`}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <rect x="9" y="3" width="6" height="11" rx="3" />
+              <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+            </svg>
+          </button>
+        )}
         {busy ? (
           <button type="button" onClick={() => void stop()} className="rounded-lg border border-slate-300 px-4 py-2">Stop</button>
         ) : (
@@ -114,8 +148,9 @@ export function Chat({ code, onBadCode }: { code: string; onBadCode: () => void 
   );
 }
 
-function Answer(props: { message: AgentMessage; streaming: boolean; latest: boolean; onAsk: (text: string) => void }) {
-  const { message, streaming, latest, onAsk } = props;
+function Answer(props: { message: AgentMessage; streaming: boolean; latest: boolean; onAsk: (text: string) => void;
+  speaking: boolean; onSpeak: (parts: string[]) => void; onSilence: () => void }) {
+  const { message, streaming, latest, onAsk, speaking, onSpeak, onSilence } = props;
   const text = textOf(message);
   const cards = cardsOf(message);
   const unverified = unverifiedOf(message);
@@ -130,6 +165,12 @@ function Answer(props: { message: AgentMessage; streaming: boolean; latest: bool
         <p role="note" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
           Not confirmed by our data: {unverified.join(', ')}
         </p>
+      )}
+      {canSpeak && text && !streaming && (
+        <button type="button" onClick={() => (speaking ? onSilence() : onSpeak(spokenParts(text, unverified)))}
+          className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm hover:bg-slate-100">
+          {speaking ? 'Stop reading' : 'Read aloud'}
+        </button>
       )}
       {/* Cards wait for the text, so the verdict comes first. */}
       {(text || !streaming) && <Cards cards={cards} />}

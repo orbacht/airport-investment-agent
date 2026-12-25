@@ -15,6 +15,8 @@ Built as a take-home assignment. It is a screening tool, not investment advice.
 
 Each answer has a short verdict, a card filled directly from the data, and follow-up buttons. A side panel re-ranks airports with your own weights, shows them on a map, and tests what extra flights would mean. The panel needs no model call.
 
+You can also speak a question and have an answer read aloud, in browsers that support it.
+
 ## Read first
 
 | Document | Content |

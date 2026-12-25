@@ -65,6 +65,7 @@ The code was written with an AI coding assistant, under the rules in `CLAUDE.md`
 | Rules instead of a trained model | Every result can be explained. We have no record of past projects to learn from | Weights and thresholds rest on judgment |
 | Positions instead of raw values | Outliers cannot dominate | Distance is hidden: 2nd place may be far behind 1st |
 | Number check after the answer | Text appears at once | A wrong number is marked, not blocked. The check cannot see a right number given to the wrong airport |
+| Voice through the browser, not a speech model | No extra cost, key or server code | Quality depends on the browser, and some send audio to an online service |
 | One container with an access code | Simple and cheap | No user accounts or saved chats. One replica only |
 
 ## What is uncertain
