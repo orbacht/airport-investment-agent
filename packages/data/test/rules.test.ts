@@ -153,7 +153,8 @@ describe('coverage gaps', () => {
   it('labels silence as replaced when another carrier takes over the routes', async () => {
     await months(year(2026, 9));
     await fly('OLD', year(2026, 7));
-    await fly('NEW', [[2026, 8], [2026, 9]]);
+    // The first month alone falls short of the threshold; the whole period does not.
+    await add({ carrier: 'NEW', month: 8, departures: 22 }, { carrier: 'NEW', month: 9, departures: 34 });
     await run();
     expect((await gaps()).map((g) => [g.carrier, g.month, g.reason])).toEqual([['OLD', 8, 'replaced'], ['OLD', 9, 'replaced']]);
   });

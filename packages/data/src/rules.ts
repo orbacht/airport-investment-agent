@@ -149,14 +149,15 @@ export const GAPS_SQL = `
     SELECT carrier, year * 12 + month AS idx, origin_id, dest_id, sum(departures_performed) AS departures
     FROM t100_flagged GROUP BY ALL
   ),
+  -- Judged over the whole silence, so one short month cannot change the label.
   replaced AS (
-    SELECT s.carrier, s.idx
+    SELECT s.carrier
     FROM suspicious s
     JOIN carrier_routes r ON r.carrier = s.carrier AND r.idx = s.last_idx
     JOIN route_totals b ON b.idx = r.idx AND b.origin_id = r.origin_id AND b.dest_id = r.dest_id
     LEFT JOIN route_totals a ON a.idx = s.idx AND a.origin_id = r.origin_id AND a.dest_id = r.dest_id
     WHERE s.reason = 'trailing'
-    GROUP BY ALL
+    GROUP BY s.carrier
     HAVING sum(r.departures) >= ${GAP_RULE.minShareOfRoutes} * sum(b.departures)
       AND coalesce(sum(a.departures), 0) - (sum(b.departures) - sum(r.departures))
         >= ${GAP_RULE.minReplacedShare} * sum(r.departures)
@@ -169,7 +170,7 @@ export const GAPS_SQL = `
     GROUP BY ALL
   )
   SELECT s.carrier, v.airport, s.year::SMALLINT AS year, s.month::TINYINT AS month,
-    CASE WHEN EXISTS (SELECT 1 FROM replaced p WHERE p.carrier = s.carrier AND p.idx = s.idx)
+    CASE WHEN s.reason = 'trailing' AND s.carrier IN (SELECT carrier FROM replaced)
       THEN 'replaced' ELSE s.reason END AS reason,
     v.departures::INTEGER AS departures_last_reported
   FROM suspicious s JOIN served v ON v.carrier = s.carrier AND v.idx = s.last_idx
