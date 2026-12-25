@@ -1,0 +1,85 @@
+# Design
+
+## The problem
+
+An investor in airport modernization wants to know where renovation would pay off most, through more flights and passengers. No public source has airport costs, revenue, or gate and terminal capacity. So this agent does not claim to predict profit. It answers two questions that public data can support:
+
+1. **Where is the pressure?** A score from 0 to 100, computed by code.
+2. **Would construction relieve it?** A diagnosis of what limits growth: terminal, runway, regulation or weak demand.
+
+The second question matters most. San Francisco scores 77.6 and ranks 11th of 515, but its runways are the limit, so a new terminal alone would add few flights. A ranking alone would send the money to the wrong place.
+
+## How it works
+
+```
+Public files and APIs ──> snapshot (DuckDB) ──> scoring code ──> tools ──> language model ──> answer
+                                                     │             └────────────────────────> cards
+                                                     └──> side panel: sliders, map, simulator
+```
+
+One container holds the React page, the Node server and the read-only data. The scoring code is shared, so the side panel and the chat give the same result. A test checks this.
+
+## Scoring
+
+| Part | Weight | Why |
+|---|---|---|
+| Growth | 30 | Growing traffic needs room. Measured against last year and against 2019 |
+| Load factor | 25 | Full flights suggest that more seats could be sold |
+| Congestion | 25 | Late departures and long taxi times show strain |
+| Scale | 20 | The same percentage helps more people at a larger airport |
+
+Each value becomes a position among 402 primary airports, so one extreme cannot dominate. **The weights are judgment calls.** Users can change them with sliders or by asking. Every rank comes with the range it takes when the weights shift: Orlando stays between 1st and 5th, while Los Angeles moves between 39th and 137th and should not be read as a precise rank.
+
+Small airports can rank high. Bangor leads New England with 472,455 departing passengers a year. We kept this, because growth there is real, but the agent says when an airport is small and can filter by size.
+
+## Diagnosis
+
+Rules run from the limit that money cannot fix to the one it can: a legal passenger limit, then runways or airspace, then weak demand, then the terminal.
+
+**"Terminal" is reached by elimination.** It means that demand is strong and nothing else explains the limit. It never has high confidence, and the agent says that it is inferred. Of 515 ranked airports, 104 get this result, and 97 of those have low confidence. The main reason is that we have FAA runway rates for only 34 airports.
+
+Thresholds are judgment calls too. We moved each by 10%. Most changes affect at most three large or medium airports. The 75% load factor is the exception. [Scoring](scoring.md) has the details.
+
+## Where and how AI is used
+
+| Task | Done by |
+|---|---|
+| Understanding the question, choosing tools and their inputs | Language model |
+| Explaining results and handling follow-ups | Language model |
+| Data cleaning, scores, ranks, diagnosis, percentages, simulator | Code |
+| Cards, follow-up buttons, sliders, map | Code |
+
+The model is `gpt-6.1-terra` on Azure OpenAI. It has seven typed tools with checked inputs. It cannot run SQL or reach the internet. After each answer, code compares every number with the tool results. The page marks any number it cannot confirm.
+
+We test it with scripted conversations against the real model: the four example questions with follow-ups, attempts to break the rules, and questions the data cannot answer. Code checks the answers against figures read from the data. Results are in [Agent](agent.md#evals).
+
+The code was written with an AI coding assistant, under the rules in `CLAUDE.md`.
+
+## Key tradeoffs
+
+| Decision | Gained | Given up |
+|---|---|---|
+| Snapshot instead of live API calls | Repeatable scores, fast answers, errors removed first | Data is fixed until rebuilt. BTS publishes two to three months late in any case, and routes and delays have no public API that we found |
+| Fixed tools instead of SQL written by the model | Every figure comes from tested code | Questions outside the tools get "not available", such as a ranking by delay alone |
+| No document search (RAG) | Exact figures. The questions are numeric | The agent cannot discuss airport master plans or news |
+| Rules instead of a trained model | Every result can be explained. We have no record of past projects to learn from | Weights and thresholds rest on judgment |
+| Positions instead of raw values | Outliers cannot dominate | Distance is hidden: 2nd place may be far behind 1st |
+| Number check after the answer | Text appears at once | A wrong number is marked, not blocked. The check cannot see a right number given to the wrong airport |
+| One container with an access code | Simple and cheap | No user accounts or saved chats. One replica only |
+
+## What is uncertain
+
+- **Terminals:** no gate or terminal data. The next step for any candidate is its own terminal study.
+- **Runways:** use is an average over 16 hours, without private and military flights. FAA rates date from 2014 to 2019.
+- **Delays:** domestic flights of the larger US airlines only. 51 primary airports have no delay data.
+- **Unmet demand:** nobody measures people who did not fly. The agent gives signals, such as full routes, and says so.
+- **Period:** October 2025 to September 2026 includes temporary FAA flight cuts in November 2025. The data is not adjusted.
+- **Official limits:** we list only the seven we confirmed in official documents. Others may exist.
+
+## With more time
+
+1. Add terminal data from airport master plans for the top 20 candidates. This would remove the largest gap.
+2. Add project costs, such as FAA grants, to move from opportunity toward return.
+3. Use hourly schedules, so that peak hours replace the daily average.
+4. Rebuild the snapshot every month, and show what changed.
+5. Compare other models with the same evals.
