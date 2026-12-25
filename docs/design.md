@@ -32,6 +32,8 @@ Each value becomes a position among 402 primary airports, so one extreme cannot 
 
 Small airports can rank high. Bangor leads New England with 472,455 departing passengers a year. We kept this, because growth there is real, but the agent says when an airport is small and can filter by size.
 
+The page explains all this under "How to read the results". The guide, the Excel report and the agent use one shared text, so they cannot disagree.
+
 ## Diagnosis
 
 Rules run from the limit that money cannot fix to the one it can: a legal passenger limit, then runways or airspace, then weak demand, then the terminal.
@@ -47,9 +49,9 @@ Thresholds are judgment calls too. We moved each by 10%. Most changes affect at 
 | Understanding the question, choosing tools and their inputs | Language model |
 | Explaining results and handling follow-ups | Language model |
 | Data cleaning, scores, ranks, diagnosis, percentages, simulator | Code |
-| Cards, follow-up buttons, sliders, map | Code |
+| Cards, follow-up buttons, sliders, map, Excel reports | Code |
 
-The model is `gpt-6.1-terra` on Azure OpenAI. It has seven typed tools with checked inputs. It cannot run SQL or reach the internet. After each answer, code compares every number with the tool results. The page marks any number it cannot confirm.
+The model is `gpt-6.1-terra` on Azure OpenAI. It has ten typed tools with checked inputs. It cannot run SQL or reach the internet. After each answer, code compares every number with the tool results. The page marks any number it cannot confirm.
 
 We test it with scripted conversations against the real model: the four example questions with follow-ups, attempts to break the rules, and questions the data cannot answer. Code checks the answers against figures read from the data. Results are in [Agent](agent.md#evals).
 
@@ -65,6 +67,7 @@ The code was written with an AI coding assistant, under the rules in `CLAUDE.md`
 | Rules instead of a trained model | Every result can be explained. We have no record of past projects to learn from | Weights and thresholds rest on judgment |
 | Positions instead of raw values | Outliers cannot dominate | Distance is hidden: 2nd place may be far behind 1st |
 | Number check after the answer | Text appears at once | A wrong number is marked, not blocked. The check cannot see a right number given to the wrong airport |
+| Excel files in memory for 10 minutes | No storage account, and nothing to clean up | A restart removes files early |
 | Voice through the browser, not a speech model | No extra cost, key or server code | Quality depends on the browser, and some send audio to an online service |
 | One container with an access code | Simple and cheap | No user accounts or saved chats. One replica only |
 

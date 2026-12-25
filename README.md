@@ -15,6 +15,8 @@ Built as a take-home assignment. It is a screening tool, not investment advice.
 
 Each answer has a short verdict, a card filled directly from the data, and follow-up buttons. A side panel re-ranks airports with your own weights, shows them on a map, and tests what extra flights would mean. The panel needs no model call.
 
+Ask for an Excel report and the agent asks which data you want, then creates the file. It can be downloaded for 10 minutes. "How to read the results" explains the ranking, with the top airport as a worked example. The page has a light and a dark mode.
+
 You can also speak a question and have an answer read aloud, in browsers that support it.
 
 ## Read first
@@ -53,7 +55,7 @@ Without a working model, the page, ranking, map and simulator still work. Only t
 | `npm run typecheck` | Strict TypeScript check |
 | `npm run data:check` | 22 checks on the snapshot, and rows to review |
 | `npm run data:build` | Rebuild the snapshot. The first run downloads about 2 GB and takes about an hour |
-| `npm run eval` | Ask the real model the test questions and check the answers. Uses about 110,000 tokens |
+| `npm run eval` | Ask the real model the test questions and check the answers. Uses about 200,000 tokens |
 
 ## Structure
 
