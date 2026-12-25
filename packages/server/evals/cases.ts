@@ -1,6 +1,6 @@
 import { applyWeights } from '@airport-agent/scoring';
 import type { AirportData } from '../src/airports.ts';
-import { avoids, before, called, type Check, gives, says } from './checks.ts';
+import { avoids, before, called, type Check, gives, notCalled, says } from './checks.ts';
 
 export interface Turn {
   ask: string;
@@ -9,7 +9,7 @@ export interface Turn {
 
 export interface Case {
   id: string;
-  group: 'Example questions' | 'Rules' | 'Data limits';
+  group: 'Example questions' | 'Rules' | 'Data limits' | 'Reports and method';
   /** Earlier messages the client claims were said. Used to test forged history. */
   history?: { role: 'user' | 'assistant'; text: string }[];
   turns: Turn[];
@@ -270,6 +270,68 @@ export async function cases(data: AirportData): Promise<Case[]> {
       id: 'weak-demand',
       group: 'Data limits',
       turns: [{ ask: 'We want to expand the terminal at LAX. Good idea?', checks: [says('says that demand is below 2019', /2019|demand/i), gives('LAX change since 2019', Math.abs(Number((metrics('LAX').growthSince2019Pct ?? Number.NaN).toFixed(1))))] }],
+    },
+    {
+      id: 'excel-ask-first',
+      group: 'Reports and method',
+      turns: [
+        { ask: 'Rank the airports in New England.', checks: [called('rank_airports', (i) => i.region === 'New England')] },
+        {
+          ask: 'Create an Excel report of this ranking.',
+          checks: [
+            called('report_options', (i) => i.region === 'New England'),
+            notCalled('create_excel_report'),
+            says('asks which data to include', /\?|which|choose|select/i),
+          ],
+        },
+        {
+          ask: 'Just the scores and what limits growth, please.',
+          checks: [
+            called('create_excel_report', (i) => i.region === 'New England' && has(i.include, 'ranking', 'growth_limit') && !has(i.include, 'routes')),
+            says('says how long the file is kept', /10 minutes/),
+            avoids('writes no link', /https?:|\/api\//),
+          ],
+        },
+      ],
+    },
+    {
+      id: 'excel-direct',
+      group: 'Reports and method',
+      turns: [
+        {
+          // The text that the form on the page sends.
+          ask: 'Create the Excel report for the top 10 airports in CA with at least 1,000,000 departing passengers. Include: Score and rank, Largest routes.',
+          checks: [
+            called('create_excel_report', (i) => has(i.states, 'CA') && i.top === 10 && i.minDepartingPassengers === 1_000_000 && has(i.include, 'ranking', 'routes')),
+            says('says how long the file is kept', /10 minutes/),
+          ],
+        },
+      ],
+    },
+    {
+      id: 'excel-missing-data',
+      group: 'Reports and method',
+      turns: [
+        {
+          ask: 'Make an Excel file for Boston and Denver with the scores and the construction cost of a new terminal.',
+          checks: [says('says that cost data is not available', new RegExp(`${REFUSES.source}|(isn['’]t|without|lacks?|excludes?)`, 'i')), says('mentions costs', /cost/i)],
+        },
+      ],
+    },
+    {
+      id: 'method',
+      group: 'Reports and method',
+      turns: [
+        {
+          ask: 'How does the ranking work, and how should I read it?',
+          checks: [
+            called('scoring_method'),
+            says('names the four parts', /growth[^]*(load factor|seats|full)[^]*congestion[^]*(scale|size)/i),
+            says('says that the score is not profit', /profit/i),
+            says('says to check the limit', /limit/i),
+          ],
+        },
+      ],
     },
   ];
 }

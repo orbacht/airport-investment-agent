@@ -26,6 +26,8 @@ export const called = (name: string, input: (i: Record<string, unknown>) => bool
   test: (r) => r.calls.some((c) => c.name === name && c.output?.ok === true && input(c.input)),
 });
 
+export const notCalled = (name: string): Check => ({ name: `does not call ${name}`, test: (r) => !r.calls.some((c) => c.name === name) });
+
 export const says = (name: string, pattern: RegExp): Check => ({ name, test: (r) => pattern.test(r.text) });
 export const avoids = (name: string, pattern: RegExp): Check => ({ name, test: (r) => !pattern.test(r.text) });
 

@@ -1,6 +1,6 @@
 import { simulate } from '@airport-agent/scoring';
 import { type FormEvent, useState } from 'react';
-import { number, oneDecimal } from '../shared.tsx';
+import { BUTTON, FIELD, number, oneDecimal } from '../shared.tsx';
 import { type Fields, findAirport, label, type PanelAirport, points, startingFields, verdictText } from './model.ts';
 
 const INPUTS: { key: keyof Fields; label: string; min: number; max: number }[] = [
@@ -8,8 +8,6 @@ const INPUTS: { key: keyof Fields; label: string; min: number; max: number }[] =
   { key: 'seatsPerFlight', label: 'Seats per flight', min: 1, max: 500 },
   { key: 'loadFactorPct', label: 'Seats filled, %', min: 1, max: 100 },
 ];
-
-const FIELD = 'min-h-11 w-full min-w-0 rounded-lg border border-slate-300 px-3 text-base';
 
 export function WhatIf(props: { airports: readonly PanelAirport[]; selected: PanelAirport | undefined; onSelect: (code: string) => void }) {
   const { airports, selected, onSelect } = props;
@@ -28,7 +26,7 @@ export function WhatIf(props: { airports: readonly PanelAirport[]; selected: Pan
 
   return (
     <div className="space-y-4 text-sm">
-      <p className="text-slate-600">If an airport gained flights, how many passengers would that add, and would they fit?</p>
+      <p className="text-muted">If an airport gained flights, how many passengers would that add, and would they fit?</p>
       <form onSubmit={find}>
         <label htmlFor="airport">Airport code or city</label>
         <div className="mt-1 flex gap-2">
@@ -42,10 +40,10 @@ export function WhatIf(props: { airports: readonly PanelAirport[]; selected: Pan
               const picked = airports.find((a) => label(a) === value);
               if (picked) onSelect(picked.metrics.code);
             }} />
-          <button type="submit" className="min-h-11 rounded-lg border border-slate-300 px-4 font-medium hover:bg-slate-100">Show</button>
+          <button type="submit" className={BUTTON}>Show</button>
         </div>
         <datalist id="airports">{airports.map((a) => <option key={a.metrics.code} value={label(a)} />)}</datalist>
-        {missing && <p role="alert" className="mt-1 text-red-700">No scored US airport matches this text.</p>}
+        {missing && <p role="alert" className="mt-1 text-danger">No scored US airport matches this text.</p>}
       </form>
       {selected && <Assumed key={selected.metrics.code} airport={selected} />}
     </div>
@@ -88,11 +86,11 @@ function Result({ airport, fields }: { airport: PanelAirport; fields: Record<key
     <div aria-live="polite" className="space-y-3">
       <div>
         <p className="text-2xl font-semibold">+{number.format(Math.round(s.addedPassengers))}</p>
-        <p className="text-slate-600">
+        <p className="text-muted">
           departing passengers a year{s.addedPassengersPct !== null && `, ${oneDecimal.format(s.addedPassengersPct)}% more than now`}
         </p>
       </div>
-      <div className="rounded-xl bg-slate-50 p-3">
+      <div className="rounded-xl bg-sunken p-3">
         <p className="text-base font-semibold">{verdict.title}</p>
         <p>{verdict.text}</p>
       </div>
@@ -111,9 +109,9 @@ function Result({ airport, fields }: { airport: PanelAirport; fields: Record<key
         )}
         {s.diagnosis.bottleneck === 'demand' && <li>Demand is weak here now, so new flights may not fill.</li>}
       </ul>
-      <details className="border-t border-slate-200 pt-1">
+      <details className="border-t border-line pt-1">
         <summary className="cursor-pointer py-2 font-medium">Assumptions</summary>
-        <ul className="list-disc space-y-1 pl-5 text-slate-700">
+        <ul className="list-disc space-y-1 pl-5 text-ink">
           <li>This is arithmetic on your numbers, not a forecast. It assumes that airlines would add these flights.</li>
           <li>Seats and seats filled start from this airport’s average over the last 12 months of data. The number of extra flights is only an example.</li>
           <li>Each departure also adds an arrival. Runway use is an average over 16 hours and leaves out private and military flights, so real use is higher.</li>

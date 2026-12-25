@@ -10,6 +10,7 @@ import { AirportData } from '../src/airports.ts';
 import { BUSY, createApp } from '../src/app.ts';
 import { LIMITS, readConfig } from '../src/config.ts';
 import { RateLimiter } from '../src/limits.ts';
+import { ReportStore } from '../src/reports.ts';
 
 const CODE = 'test-access-code';
 const SNAPSHOT = path.resolve(import.meta.dirname, '..', '..', '..', 'data', 'snapshot.duckdb');
@@ -208,4 +209,18 @@ it.each([
   const errors = (await response.text()).split('\n').filter((l) => l.includes('"type":"error"'));
   expect(errors).toHaveLength(1);
   expect(errors[0]).toContain(BUSY);
+});
+
+it('serves a report only with the access code, and says when it is gone', async () => {
+  await new Promise((resolve) => server.close(resolve));
+  const reports = new ReportStore();
+  const stored = reports.add(Buffer.from('PK test'));
+  server = createApp({ model, webRoot: os.tmpdir(), accessCode: CODE, data, reports, log: (entry) => logs.push(entry) });
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/reports/`;
+  expect((await fetch(url + stored?.id)).status).toBe(401);
+  const ok = await fetch(url + stored?.id, { headers: { 'x-access-code': CODE } });
+  expect(ok.headers.get('content-disposition')).toMatch(/^attachment; filename="airport-report-[\d-]+\.xlsx"$/);
+  expect(await ok.text()).toBe('PK test');
+  expect((await fetch(`${url}unknown`, { headers: { 'x-access-code': CODE } })).status).toBe(404);
 });

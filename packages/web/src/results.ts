@@ -34,6 +34,8 @@ export function cardsOf(m: AgentMessage): Card[] {
     cards.delete(key);
     cards.set(key, card);
   }
+  // The form has done its job once the file exists.
+  if ([...cards.values()].some((c) => c.tool === 'create_excel_report')) cards.delete('report_options');
   // The demand card already shows what limits the airport, so a details card would repeat it.
   for (const card of [...cards.values()]) {
     if (card.tool === 'unmet_demand_signals') cards.delete(`airport_details ${card.result.data.code}`);
@@ -53,6 +55,7 @@ export function followUps(cards: readonly Card[]): string[] {
         `Why does ${first.code} rank first here, and what limits its growth?`,
         ...(second ? [`Compare ${first.code} and ${second.code}.`] : []),
         'Show the same ranking without airports under 1 million departing passengers.',
+        'Create an Excel report of this ranking.',
       ];
     }
     case 'compare_airports': {
@@ -69,6 +72,11 @@ export function followUps(cards: readonly Card[]): string[] {
         ...(state ? [`How does ${code} rank among airports in ${state}?`] : []),
       ];
     }
+    case 'scoring_method':
+      return ['Which 10 US airports rank highest?', 'Which airports have no clear limit on growth?'];
+    case 'report_options':
+    case 'create_excel_report':
+      return [];
     case 'flight_distances': {
       const { code } = card.result.data;
       return [`What are the largest passenger routes from ${code}?`, `What limits growth at ${code}?`];

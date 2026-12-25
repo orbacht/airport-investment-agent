@@ -12,6 +12,7 @@ import { codeMatches, RateLimiter } from './limits.ts';
 import type { AirportData } from './airports.ts';
 import { unverifiedNumbers } from './numbers.ts';
 import { INSTRUCTIONS } from './prompt.ts';
+import { ReportStore } from './reports.ts';
 import { createTools } from './tools.ts';
 
 export interface AppOptions {
@@ -19,6 +20,7 @@ export interface AppOptions {
   data: AirportData;
   webRoot: string;
   accessCode?: string | undefined;
+  reports?: ReportStore;
   log?: (entry: Record<string, unknown>) => void;
 }
 
@@ -65,7 +67,8 @@ const SECURITY_HEADERS = {
 
 export function createApp(options: AppOptions): Server {
   const log = options.log ?? ((entry) => console.log(JSON.stringify(entry)));
-  const tools = createTools(options.data);
+  const reports = options.reports ?? new ReportStore();
+  const tools = createTools(options.data, reports);
   const perClient = new RateLimiter(LIMITS.perClientPerMinute, 60_000);
   const perDay = new RateLimiter(LIMITS.chatsPerDay, 24 * 60 * 60_000);
 
@@ -159,6 +162,20 @@ export function createApp(options: AppOptions): Server {
       authorize(req);
       res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': 'application/json', 'Content-Encoding': 'gzip', 'Cache-Control': 'no-store' });
       return void res.end(panel);
+    }
+    if (url.pathname.startsWith('/api/reports/')) {
+      if (req.method !== 'GET') throw new HttpError(405, 'Use GET.');
+      authorize(req);
+      const report = reports.get(url.pathname.slice('/api/reports/'.length));
+      if (!report) throw new HttpError(404, 'This file is no longer available. Files are kept for 10 minutes.');
+      res.writeHead(200, {
+        ...SECURITY_HEADERS,
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition': `attachment; filename="${report.name}"`,
+        'Content-Length': report.file.length,
+        'Cache-Control': 'no-store',
+      });
+      return void res.end(report.file);
     }
     if (url.pathname.startsWith('/api/')) throw new HttpError(404, 'Not found.');
     if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Use GET.');

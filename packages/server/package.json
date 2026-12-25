@@ -14,11 +14,12 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@airport-agent/scoring": "0.1.0",
     "@ai-sdk/azure": "^4.0.152",
+    "@airport-agent/scoring": "0.1.0",
     "@azure/identity": "^4.14.1",
     "@duckdb/node-api": "^2.0.1-r.2",
     "ai": "^7.1.20",
+    "write-excel-file": "^4.1.23",
     "zod": "^4.6.7"
   }
 }

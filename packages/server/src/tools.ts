@@ -1,50 +1,45 @@
 import {
-  type AirportMetrics, applyWeights, type ComponentScores, DEFAULT_WEIGHTS, diagnose, type RankedAirport, rankAirports, rankStability, REGIONS,
+  type AirportMetrics, applyWeights, COMPONENTS, type ComponentScores, CONFIDENCE_INFO, DEFAULT_WEIGHTS, diagnose, LIMIT_INFO, NOT_COVERED, PART_INFO, type RankedAirport,
+  rankAirports, rankStability, READING_STEPS, REGIONS,
 } from '@airport-agent/scoring';
-import { PRIOR_WINDOW, WINDOW } from '@airport-agent/scoring/metrics';
+import { PRIOR_WINDOW } from '@airport-agent/scoring/metrics';
 import { tool } from 'ai';
 import { z } from 'zod';
 import type { Airport, AirportData } from './airports.ts';
-
-const PERIOD = `${WINDOW.from} to ${WINDOW.to}`;
-
-const SOURCES = {
-  routes: { name: 'BTS T-100 Segment (All Carriers)', url: 'https://www.transtats.bts.gov/DL_SelectFields.aspx?gnoyr_VQ=FMG&QO_fu146_anzr=Nv4%20Pn44vr45' },
-  onTime: { name: 'BTS Airline On-Time Performance', url: 'https://www.transtats.bts.gov/Tables.asp?QO_VQ=EFD' },
-  faa: { name: 'FAA NPIAS 2027-2031, Appendix A', url: 'https://www.faa.gov/airports/planning_capacity/npias/2027/NPIAS-2027-2031-App-A.xlsx' },
-  capacity: { name: 'FAA Airport Capacity Profiles', url: 'https://www.faa.gov/airports/planning_capacity/profiles' },
-} as const;
-
-type Source = { name: string; url: string };
+import { CAVEATS, FLIGHT_GROUPS, longerThan, PERIOD, round, share, type Source, SOURCES, sum } from './facts.ts';
+import {
+  buildReport, DETAIL_AIRPORTS, describeSelection, REPORT_MINUTES, REPORT_PART_NAMES, REPORT_PARTS, ReportStore, type Selection, selectAirports, selects,
+  tooManyForDetails,
+} from './reports.ts';
 
 export type ToolResult<T> =
   | { ok: true; period: string; data: T; caveats: string[]; sources: Source[] }
   | { ok: false; reason: string; suggestions?: string[] };
 
-const CAVEATS = {
-  method:
-    'Score parts run from 0 to 100 and show the position among primary US airports. Growth compares passengers with the year before and with 2019. Congestion combines departures 15 or more minutes late with average taxi-out time.',
-  screening: 'The score measures opportunity, not profit. This is screening, not investment advice.',
-  terminal: 'No source has gate or terminal data, so a terminal limit is inferred and never proven.',
-  onTime: 'Delay data covers domestic flights of the larger US airlines only.',
-  shutdown: 'The FAA ordered temporary flight cuts at 40 busy airports from 7 to 17 November 2025, inside this period.',
-  gaps: 'Some airlines have missing reports, so totals at this airport are understated.',
-  segments: 'Passengers are counted on each flight, including those who connect.',
-} as const;
-
 const Code = z.string().trim().regex(/^[A-Za-z0-9]{3,4}$/, 'Use a 3 or 4 character airport code.');
 const Weight = z.number().min(0).max(100);
 const Weights = z
   .object({ growth: Weight, loadFactor: Weight, congestion: Weight, scale: Weight })
-  .refine((w) => w.growth + w.loadFactor + w.congestion + w.scale > 0, 'At least one weight must be above zero.')
-  .describe(`Relative importance of each score part. Use only when the user asks for other weights. The defaults are growth ${DEFAULT_WEIGHTS.growth}, loadFactor ${DEFAULT_WEIGHTS.loadFactor}, congestion ${DEFAULT_WEIGHTS.congestion}, scale ${DEFAULT_WEIGHTS.scale}. Keep the default for every part the user does not mention: growth twice as important is growth ${DEFAULT_WEIGHTS.growth * 2} and the rest unchanged.`);
+  .refine((w) => w.growth + w.loadFactor + w.congestion + w.scale > 0, 'At least one weight must be above zero.');
+const NewWeights = Weights.describe(`Relative importance of each score part. Use only when the user asks for other weights. The defaults are growth ${DEFAULT_WEIGHTS.growth}, loadFactor ${DEFAULT_WEIGHTS.loadFactor}, congestion ${DEFAULT_WEIGHTS.congestion}, scale ${DEFAULT_WEIGHTS.scale}. Keep the default for every part the user does not mention: growth twice as important is growth ${DEFAULT_WEIGHTS.growth * 2} and the rest unchanged.`,
+);
 
 const State = z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, 'Use a two-letter state code.');
 
-const round = (n: number | null, digits = 1): number | null => (n === null ? null : Number(n.toFixed(digits)));
-const share = (part: number, whole: number) => (whole > 0 ? round((100 * part) / whole) : null);
+const Region = z.enum(Object.keys(REGIONS) as [keyof typeof REGIONS]);
+const Limit = z.enum(['terminal', 'runway', 'regulation', 'demand', 'unclear']);
+/** Which airports go into a report. */
+const ReportSelection = z.object({
+  codes: z.array(Code).min(1).max(100).optional().describe('Only for a list of named airports. Otherwise use the filters.'),
+  region: Region.optional(),
+  states: z.array(State).min(1).max(56).optional(),
+  limitedBy: Limit.optional(),
+  minDepartingPassengers: z.number().int().min(0).max(100_000_000).optional(),
+  weights: Weights.optional().describe('Only if the ranking in the chat used other weights.'),
+  top: z.number().int().min(1).max(600).optional().describe('Keep only this many best-ranked airports. Leave out to keep all that match.'),
+});
 
-export function createTools(data: AirportData) {
+export function createTools(data: AirportData, reports = new ReportStore()) {
   /** Finds a scored US airport, or explains why there is none. */
   function scoredAirport(code: string): { ok: true; airport: Airport; score: ComponentScores } | { ok: false; reason: string; suggestions?: string[] } {
     const airport = data.byCode(code);
@@ -53,6 +48,19 @@ export function createTools(data: AirportData) {
     const score = data.score(airport.code);
     if (!score) return { ok: false, reason: `${airport.name} (${airport.code}) has no regular airline service, so it is not scored. ${describeTier(airport)}` };
     return { ok: true, airport, score };
+  }
+
+  /** Checks the airports for a report. Unknown codes stop it, so that no airport is dropped silently. */
+  function reportSelection(input: z.infer<typeof ReportSelection>): { ok: true; selection: Selection; airports: number } | { ok: false; reason: string } {
+    const codes = [];
+    for (const code of input.codes ?? []) {
+      const result = scoredAirport(code);
+      if (!result.ok) return result;
+      codes.push(result.airport.code);
+    }
+    const selection = { ...input, codes: codes.length > 0 ? [...new Set(codes)] : undefined };
+    const airports = selectAirports(data, selection).length;
+    return airports === 0 ? fail('No scored airport matches these filters.') : { ok: true, selection, airports };
   }
 
   const summary = (a: RankedAirport) => {
@@ -96,21 +104,15 @@ export function createTools(data: AirportData) {
       description:
         'Rank US airports by the opportunity score. Filter by region, states, size or what limits growth. For terminal expansion questions, do not filter by limit: show the ranking and explain what limits each airport. To find the largest or the most congested airports, set the weight of scale or congestion to 100 and the others to 0.',
       inputSchema: z.object({
-        region: z.enum(Object.keys(REGIONS) as [keyof typeof REGIONS]).optional(),
+        region: Region.optional(),
         states: z.array(State).min(1).max(56).optional().describe('Two-letter state codes. Use for any region other than New England.'),
-        limitedBy: z.enum(['terminal', 'runway', 'regulation', 'demand', 'unclear']).optional(),
+        limitedBy: Limit.optional(),
         minDepartingPassengers: z.number().int().min(0).max(100_000_000).optional().describe('Leave out small airports. Tell the user when you use it.'),
-        weights: Weights.optional(),
+        weights: NewWeights.optional(),
         limit: z.number().int().min(1).max(15).default(8),
       }),
       execute: async ({ region, states, limitedBy, minDepartingPassengers = 0, weights = DEFAULT_WEIGHTS, limit }) => {
-        const wanted = region ? new Set<string>(REGIONS[region]) : states ? new Set(states) : null;
-        const matching = rankAirports(data.scored, weights).filter(
-          (a) =>
-            (!wanted || wanted.has(a.metrics.state ?? '')) &&
-            (a.metrics.passengers ?? 0) >= minDepartingPassengers &&
-            (!limitedBy || diagnose(a.metrics).bottleneck === limitedBy),
-        );
+        const matching = rankAirports(data.scored, weights).filter(selects({ region, states, limitedBy, minDepartingPassengers }));
         if (matching.length === 0) return fail('No scored airport matches these filters.');
         const stability = new Map(rankStability(data.scored, weights).map((s) => [s.code, s]));
         return done(
@@ -132,7 +134,7 @@ export function createTools(data: AirportData) {
 
     compare_airports: tool({
       description: 'Compare 2 to 5 US airports side by side: congestion, growth, load factor, size, score and what limits growth.',
-      inputSchema: z.object({ codes: z.array(Code).min(2).max(5), weights: Weights.optional() }),
+      inputSchema: z.object({ codes: z.array(Code).min(2).max(5), weights: Weights.optional().describe('Only if the user asks for other weights.') }),
       execute: async ({ codes, weights = DEFAULT_WEIGHTS }) => {
         const found = [];
         for (const code of codes) {
@@ -189,25 +191,13 @@ export function createTools(data: AirportData) {
         const result = scoredAirport(code);
         if (!result.ok) return result;
         const rows = await data.distances(result.airport.code);
-        const group = (types: string[]) => {
-          const chosen = rows.filter((r) => types.includes(r.flightType));
-          const total = sum(chosen.map((r) => r.departures));
-          return {
-            departures: total,
-            departuresWithUnknownDistance: sum(chosen.filter((r) => r.distance === null).map((r) => r.departures)),
-            shares: cutoffMiles.map((miles) => {
-              const longer = sum(chosen.filter((r) => (r.distance ?? 0) > miles).map((r) => r.departures));
-              return { overMiles: miles, departures: longer, percent: share(longer, total) };
-            }),
-          };
-        };
         return done(
           {
             code: result.airport.code,
             name: result.airport.name,
-            passenger: group(['passenger']),
-            cargo: group(['cargo']),
-            all: group(['passenger', 'cargo', 'other']),
+            passenger: longerThan(rows, FLIGHT_GROUPS.passenger, cutoffMiles),
+            cargo: longerThan(rows, FLIGHT_GROUPS.cargo, cutoffMiles),
+            all: longerThan(rows, FLIGHT_GROUPS.all, cutoffMiles),
           },
           [SOURCES.routes],
           [
@@ -274,6 +264,75 @@ export function createTools(data: AirportData) {
         );
       },
     }),
+
+    scoring_method: tool({
+      description: 'How the ranking works and how to read the results: score parts, weights, limits on growth, rank range and confidence. Use for questions about the method.',
+      inputSchema: z.object({}),
+      execute: async () =>
+        done(
+          {
+            howToRead: READING_STEPS,
+            parts: COMPONENTS.map((c) => ({ ...PART_INFO[c], weight: DEFAULT_WEIGHTS[c] })),
+            limits: Object.values(LIMIT_INFO),
+            confidence: CONFIDENCE_INFO,
+            notCovered: NOT_COVERED,
+            rankRange: 'Each weight is moved up and down by 10 points, and equal weights are tried too. The range is the best and worst rank from these runs.',
+          },
+          [SOURCES.routes, SOURCES.onTime, SOURCES.capacity],
+          [CAVEATS.screening, CAVEATS.terminal],
+        ),
+    }),
+
+    report_options: tool({
+      description:
+        'First step for an Excel report. Shows the user a form with the data they can include. Use it when the user wants an Excel file, spreadsheet or export but has not said which data to include. "A report of this ranking" names the airports, not the data.',
+      inputSchema: ReportSelection,
+      execute: async (input) => {
+        const chosen = reportSelection(input);
+        if (!chosen.ok) return chosen;
+        return done(
+          {
+            airportsText: describeSelection(chosen.selection),
+            airports: chosen.airports,
+            options: REPORT_PART_NAMES.map((id) => ({ id, ...REPORT_PARTS[id], available: !tooManyForDetails(chosen.airports, [id]) })),
+            separateSheetsUpToAirports: DETAIL_AIRPORTS,
+          },
+          [],
+        );
+      },
+    }),
+
+    create_excel_report: tool({
+      description: 'Creates the Excel file. Use it only after the user has said which data to include. The file is kept for 10 minutes.',
+      inputSchema: ReportSelection.extend({
+        include: z.array(z.enum(REPORT_PART_NAMES)).min(1).describe(
+          `The data the user asked for. ${REPORT_PART_NAMES.map((p) => `${p}: ${REPORT_PARTS[p].label}`).join('; ')}. For "everything", use all.`,
+        ),
+      }),
+      execute: async ({ include, ...input }) => {
+        const chosen = reportSelection(input);
+        if (!chosen.ok) return chosen;
+        if (tooManyForDetails(chosen.airports, include)) {
+          return fail(`Passengers by year, routes and long haul fit at most ${DETAIL_AIRPORTS} airports, and this selection has ${chosen.airports}. Ask the user for fewer airports, or leave those parts out.`);
+        }
+        const report = await buildReport(data, chosen.selection, include);
+        const stored = reports.add(report.file);
+        if (!stored) return fail('Too many reports are waiting for download. Ask the user to try again in a few minutes.');
+        return done(
+          {
+            ...stored,
+            minutesAvailable: REPORT_MINUTES,
+            kilobytes: Math.ceil(report.file.length / 1024),
+            airportsText: describeSelection(chosen.selection),
+            airports: report.airports,
+            airportsWithoutScore: report.notScored,
+            sheets: report.sheets,
+            included: [...new Set(include)].map((p) => REPORT_PARTS[p].label),
+          },
+          Object.values(SOURCES),
+        );
+      },
+    }),
   };
 }
 
@@ -337,5 +396,3 @@ function describeTier(a: Airport): string {
   if (a.tier === 3) return 'General aviation airport without regular airline service. Never ranked.';
   return 'Airfield outside the FAA national plan. Never ranked.';
 }
-
-const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);

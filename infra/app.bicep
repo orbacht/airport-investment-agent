@@ -98,7 +98,8 @@ resource app 'Microsoft.App/containerApps@2025-01-01' = {
         }
       ]
       // One replica at most, because rate limits are kept in memory. Scales to zero when idle.
-      scale: { minReplicas: 0, maxReplicas: 1 }
+      // Excel reports are kept in memory for 10 minutes, so the app stays up a little longer than that.
+      scale: { minReplicas: 0, maxReplicas: 1, cooldownPeriod: 900 }
     }
   }
 }

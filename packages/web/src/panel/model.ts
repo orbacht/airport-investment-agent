@@ -61,13 +61,20 @@ export function rankRows(airports: readonly PanelAirport[], weights: Weights, fi
   return { rows, unranked: selection.length - ranked.length };
 }
 
-/** The chat message that repeats the panel's ranking, so the agent can explain it. */
-export function rankingQuestion(weights: Weights, { area, minPassengers }: Filters): string {
+const weightText = (w: Weights) => COMPONENTS.map((c) => `${WEIGHT_LABELS[c].toLowerCase()} ${w[c]}`).join(', ');
+
+function selectionText({ area, minPassengers }: Filters): string {
   const where = area === 'all' ? 'US airports' : regionStates(area) ? `airports in ${area}` : `airports in the state ${area}`;
-  const size = minPassengers > 0 ? ` with at least ${number.format(minPassengers)} departing passengers` : '';
-  const w = isDefault(weights) ? '' : ` Use these weights: ${COMPONENTS.map((c) => `${WEIGHT_LABELS[c].toLowerCase()} ${weights[c]}`).join(', ')}.`;
-  return `Rank ${where}${size}.${w} Which ones stand out, and what limits them?`;
+  return `${where}${minPassengers > 0 ? ` with at least ${number.format(minPassengers)} departing passengers` : ''}`;
 }
+
+/** The chat message that starts an Excel report of the panel's ranking. The agent then asks which data to include. */
+export const reportQuestion = (weights: Weights, filters: Filters) =>
+  `I want an Excel report for all ${selectionText(filters)}.${isDefault(weights) ? '' : ` Use these weights: ${weightText(weights)}.`}`;
+
+/** The chat message that repeats the panel's ranking, so the agent can explain it. */
+export const rankingQuestion = (weights: Weights, filters: Filters) =>
+  `Rank ${selectionText(filters)}.${isDefault(weights) ? '' : ` Use these weights: ${weightText(weights)}.`} Which ones stand out, and what limits them?`;
 
 export const label = ({ metrics: m }: PanelAirport) => [m.code, m.city, m.state].filter(Boolean).join(', ');
 

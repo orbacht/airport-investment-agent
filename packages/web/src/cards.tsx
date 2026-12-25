@@ -1,17 +1,19 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, use, useState } from 'react';
+import { GuideContext, Parts } from './Guide.tsx';
+import { type CardActions, ReportOptions, ReportReady } from './reportCards.tsx';
 import type { Card, Limit, Result } from './results.ts';
-import { Bar, count, LimitTag, NA, number, oneDecimal, percent } from './shared.tsx';
+import { Bar, BUTTON, count, LimitTag, NA, number, oneDecimal, percent } from './shared.tsx';
 
 const SHORT_LIST = 5;
 
 const change = (n: number | null) => (n === null ? NA : `${n > 0 ? '+' : ''}${oneDecimal.format(n)}%`);
 const minutes = (n: number | null) => (n === null ? NA : `${oneDecimal.format(n)} min`);
 
-export function Cards({ cards }: { cards: readonly Card[] }) {
-  return cards.map((card) => <CardView key={`${card.tool} ${'code' in card.result.data ? card.result.data.code : ''}`} card={card} />);
+export function Cards({ cards, actions }: { cards: readonly Card[]; actions: CardActions }) {
+  return cards.map((card) => <CardView key={`${card.tool} ${'code' in card.result.data ? card.result.data.code : ''}`} card={card} actions={actions} />);
 }
 
-function CardView({ card }: { card: Card }) {
+function CardView({ card, actions }: { card: Card; actions: CardActions }) {
   switch (card.tool) {
     case 'rank_airports':
       return <Ranking result={card.result} />;
@@ -23,6 +25,12 @@ function CardView({ card }: { card: Card }) {
       return <Distances result={card.result} />;
     case 'unmet_demand_signals':
       return <DemandSignals result={card.result} />;
+    case 'scoring_method':
+      return <Method result={card.result} />;
+    case 'report_options':
+      return <ReportOptions result={card.result} actions={actions} />;
+    case 'create_excel_report':
+      return <ReportReady key={card.result.data.id} result={card.result} actions={actions} />;
     case 'top_routes':
       return (
         <Frame title={`Largest routes from ${card.result.data.code}`} result={card.result}>
@@ -30,6 +38,16 @@ function CardView({ card }: { card: Card }) {
         </Frame>
       );
   }
+}
+
+function Method({ result }: { result: Result<'scoring_method'> }) {
+  const openGuide = use(GuideContext);
+  return (
+    <Frame title="What goes into the score" result={result} details={<p>{result.data.rankRange}</p>}>
+      <Parts />
+      <button type="button" onClick={openGuide} className={`${BUTTON} mt-3`}>Open the full guide with an example</button>
+    </Frame>
+  );
 }
 
 interface Common {
@@ -41,13 +59,13 @@ interface Common {
 function Frame(props: { title: string; subtitle?: string; result: Common; details?: ReactNode; children: ReactNode }) {
   const { title, subtitle, result, details, children } = props;
   return (
-    <section aria-label={title} className="rounded-2xl border border-slate-200 bg-white p-4">
+    <section aria-label={title} className="rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5">
       <h2 className="font-semibold">{title}</h2>
-      <p className="mb-3 text-sm text-slate-600">{subtitle ? `${subtitle} ` : ''}{period(result.period)}</p>
+      <p className="mb-3 text-sm text-muted">{subtitle ? `${subtitle} ` : ''}{period(result.period)}</p>
       {children}
-      <details className="mt-3 border-t border-slate-200 pt-1 text-sm">
+      <details className="mt-3 border-t border-line pt-1 text-sm">
         <summary className="cursor-pointer py-2 font-medium">Details, sources and assumptions</summary>
-        <div className="space-y-3 pb-1 text-slate-700">
+        <div className="space-y-3 pb-1 text-ink">
           {details}
           <ul className="list-disc space-y-1 pl-5">{result.caveats.map((c) => <li key={c}>{c}</li>)}</ul>
           <p>
@@ -67,6 +85,7 @@ function Frame(props: { title: string; subtitle?: string; result: Common; detail
 
 function Ranking({ result }: { result: Result<'rank_airports'> }) {
   const { airports, airportsMatching, airportsRanked, weights } = result.data;
+  const openGuide = use(GuideContext);
   const [all, setAll] = useState(false);
   const shown = all ? airports : airports.slice(0, SHORT_LIST);
   return (
@@ -88,17 +107,17 @@ function Ranking({ result }: { result: Result<'rank_airports'> }) {
           </ul>
         </>
       }>
-      <ol className="divide-y divide-slate-100">
+      <ol className="divide-y divide-line">
         {shown.map((a) => (
           <li key={a.code} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2 py-2.5">
-            <span className="text-slate-600 tabular-nums">{a.rankInSelection}</span>
+            <span className="text-muted tabular-nums">{a.rankInSelection}</span>
             <div className="min-w-0 space-y-1">
               <div className="flex items-baseline justify-between gap-3">
                 <span className="min-w-0"><strong>{a.code}</strong> {a.city}, {a.state}</span>
                 <strong className="tabular-nums">{a.score.toFixed(1)}</strong>
               </div>
               <Bar value={a.score} />
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
                 <LimitTag limit={a.limitedBy} />
                 <span>{count(a.departingPassengers)} passengers</span>
                 <span>Data confidence: {a.dataConfidence}</span>
@@ -108,10 +127,11 @@ function Ranking({ result }: { result: Result<'rank_airports'> }) {
         ))}
       </ol>
       {airports.length > SHORT_LIST && (
-        <button type="button" onClick={() => setAll(!all)} className="min-h-11 text-sm font-medium underline">
+        <button type="button" onClick={() => setAll(!all)} className={`${BUTTON} mt-2 mr-2`}>
           {all ? 'Show fewer' : `Show ${airports.length} airports`}
         </button>
       )}
+      <button type="button" onClick={openGuide} className={`${BUTTON} mt-2`}>How to read this</button>
     </Frame>
   );
 }
@@ -143,17 +163,17 @@ function Comparison({ result }: { result: Result<'compare_airports'> }) {
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-slate-200 text-left">
+            <tr className="border-b border-line text-left">
               <td />
               {airports.map((a) => (
-                <th key={a.code} scope="col" className="py-2 pl-3 align-bottom">{a.code}<span className="block font-normal text-slate-600">{a.city}</span></th>
+                <th key={a.code} scope="col" className="py-2 pl-3 align-bottom">{a.code}<span className="block font-normal text-muted">{a.city}</span></th>
               ))}
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.label} className="border-b border-slate-100 last:border-0">
-                <th scope="row" className="py-2 text-left font-normal text-slate-600">{r.label}</th>
+              <tr key={r.label} className="border-b border-line last:border-0">
+                <th scope="row" className="py-2 text-left font-normal text-muted">{r.label}</th>
                 {airports.map((a) => <td key={a.code} className="py-2 pl-3 align-top tabular-nums">{r.show(a)}</td>)}
               </tr>
             ))}
@@ -185,16 +205,16 @@ function Bottleneck({ result }: { result: Result<'airport_details'> }) {
         </>
       }>
       <LimitSummary limit={a.limitedBy} meaning={a.limitMeaning} confidence={a.limitConfidence} />
-      <p className="mt-4 mb-2 text-sm text-slate-600">
-        Opportunity score <strong className="text-slate-900">{a.score === null ? NA : a.score.toFixed(1)}</strong>
+      <p className="mt-4 mb-2 text-sm text-muted">
+        Opportunity score <strong className="text-ink">{a.score === null ? NA : a.score.toFixed(1)}</strong>
         {a.nationalRank !== null && `, rank ${a.nationalRank} of ${a.airportsRanked}`}
         {a.rankRangeIfWeightsShift && ` (${a.rankRangeIfWeightsShift.best} to ${a.rankRangeIfWeightsShift.worst} if weights shift)`}
       </p>
       <dl className="space-y-2 text-sm">
         {parts.map(([label, value, weight]) => (
           <div key={label} className="grid grid-cols-[9rem_minmax(0,1fr)_2.5rem] items-center gap-2">
-            <dt className="text-slate-600">{label} (weight {weight})</dt>
-            {value === null ? <dd className="col-span-2 text-slate-600">{NA}</dd> : <><dd aria-hidden="true"><Bar value={value} /></dd><dd className="text-right tabular-nums">{value}</dd></>}
+            <dt className="text-muted">{label} (weight {weight})</dt>
+            {value === null ? <dd className="col-span-2 text-muted">{NA}</dd> : <><dd aria-hidden="true"><Bar value={value} /></dd><dd className="text-right tabular-nums">{value}</dd></>}
           </div>
         ))}
       </dl>
@@ -205,9 +225,9 @@ function Bottleneck({ result }: { result: Result<'airport_details'> }) {
 function Distances({ result }: { result: Result<'flight_distances'> }) {
   const { code, passenger, cargo, all } = result.data;
   const groups = [
-    { label: 'Passenger', color: '#257de0', data: passenger },
-    { label: 'Cargo', color: '#f47230', data: cargo },
-    { label: 'All flights', color: '#00b894', data: all },
+    { label: 'Passenger', color: 'var(--limit-terminal)', data: passenger },
+    { label: 'Cargo', color: 'var(--limit-runway)', data: cargo },
+    { label: 'All flights', color: 'var(--limit-regulation)', data: all },
   ];
   return (
     <Frame title={`Long haul departures from ${code}`} subtitle="Share of departures longer than each distance." result={result}
@@ -231,8 +251,8 @@ function Distances({ result }: { result: Result<'flight_distances'> }) {
                 const value = g.data.shares[i]?.percent ?? null;
                 return (
                   <div key={g.label} className="grid grid-cols-[6rem_minmax(0,1fr)_3.5rem] items-center gap-2">
-                    <dt className="text-slate-600">{g.label}</dt>
-                    {value === null ? <dd className="col-span-2 text-slate-600">No flights</dd> : <><dd aria-hidden="true"><Bar value={value} color={g.color} /></dd><dd className="text-right tabular-nums">{percent(value)}</dd></>}
+                    <dt className="text-muted">{g.label}</dt>
+                    {value === null ? <dd className="col-span-2 text-muted">No flights</dd> : <><dd aria-hidden="true"><Bar value={value} color={g.color} /></dd><dd className="text-right tabular-nums">{percent(value)}</dd></>}
                   </div>
                 );
               })}
@@ -274,7 +294,7 @@ function Routes({ routes }: { routes: Result<'top_routes'>['data']['routes'] }) 
   return (
     <table className="w-full text-sm">
       <thead>
-        <tr className="border-b border-slate-200 text-slate-600">
+        <tr className="border-b border-line text-muted">
           <th scope="col" className="py-2 text-left font-normal">To</th>
           <th scope="col" className="py-2 pl-3 text-right font-normal">Passengers</th>
           <th scope="col" className="py-2 pl-3 text-right font-normal">Seats filled</th>
@@ -282,7 +302,7 @@ function Routes({ routes }: { routes: Result<'top_routes'>['data']['routes'] }) 
       </thead>
       <tbody>
         {routes.map((r) => (
-          <tr key={r.destination} className="border-b border-slate-100 last:border-0">
+          <tr key={r.destination} className="border-b border-line last:border-0">
             <th scope="row" className="py-2 text-left font-normal"><strong>{r.destination}</strong> {r.city}</th>
             <td className="py-2 pl-3 text-right tabular-nums">{count(r.passengers)}</td>
             <td className="py-2 pl-3 text-right tabular-nums">{percent(r.loadFactorPct)}</td>
@@ -295,10 +315,10 @@ function Routes({ routes }: { routes: Result<'top_routes'>['data']['routes'] }) 
 
 function LimitSummary({ limit, meaning, confidence }: { limit: Limit; meaning: string; confidence: string }) {
   return (
-    <div className="rounded-xl bg-slate-50 p-3">
+    <div className="rounded-xl bg-sunken p-3">
       <p className="text-lg font-semibold"><LimitTag limit={limit} /></p>
       <p>{meaning}</p>
-      <p className="mt-1 text-sm text-slate-600">Confidence in this limit: {confidence}</p>
+      <p className="mt-1 text-sm text-muted">Confidence in this limit: {confidence}</p>
     </div>
   );
 }
@@ -316,7 +336,7 @@ function Evidence({ title, evidence, limit }: { title: string; evidence: string[
 function Figure({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col-reverse justify-end">
-      <dt className="text-sm text-slate-600">{label}</dt>
+      <dt className="text-sm text-muted">{label}</dt>
       <dd className="text-2xl font-semibold">{value}</dd>
     </div>
   );

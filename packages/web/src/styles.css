@@ -1,1 +1,112 @@
 @import 'tailwindcss';
+
+/* One set of color names for the whole page. Dark mode changes the values, never the class names. */
+:root {
+  color-scheme: light;
+  --canvas: #f2f5f9;
+  --surface: #ffffff;
+  --sunken: #edf1f6;
+  --hover: #e6ecf4;
+  --ink: #0f1c30;
+  --muted: #52617a;
+  --line: #dde4ed;
+  --line-strong: #b7c3d3;
+  --accent: #1b56b8;
+  --on-accent: #ffffff;
+  --accent-soft: #e4edfb;
+  --danger: #b3261e;
+  --warn: #6f4300;
+  --warn-soft: #fdf1da;
+  --header: #0c1f3f;
+  --marking: #f0b429;
+  /* Checked for color-blind readers on the surface color. A label always goes with them. */
+  --limit-terminal: #257de0;
+  --limit-runway: #f47230;
+  --limit-regulation: #00b894;
+  --limit-demand: #8a2f6b;
+  --limit-unclear: #8a94a3;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #0a1322;
+  --surface: #111c2e;
+  --sunken: #1a283d;
+  --hover: #21324b;
+  --ink: #e8eef7;
+  --muted: #a6b4c8;
+  --line: #24344c;
+  --line-strong: #435777;
+  --accent: #86b4ff;
+  --on-accent: #08152a;
+  --accent-soft: #1b3054;
+  --danger: #ff9d94;
+  --warn: #ffd48a;
+  --warn-soft: #3a2c12;
+  --header: #0d1829;
+  --limit-terminal: #4a90f0;
+  --limit-runway: #e8702f;
+  --limit-regulation: #00a583;
+  --limit-demand: #a8489f;
+  --limit-unclear: #9aa6b6;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-hover: var(--hover);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-danger: var(--danger);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-header: var(--header);
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', sans-serif;
+}
+
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  summary,
+  select {
+    cursor: pointer;
+  }
+}
+
+/* The dashed centerline of a runway, under the header. */
+.centerline {
+  height: 3px;
+  background: repeating-linear-gradient(90deg, var(--marking) 0 28px, transparent 28px 48px) var(--header);
+}
+
+/* The map library styles its own parts for light pages only. */
+.maplibregl-map .maplibregl-popup-content {
+  background: var(--surface);
+  color: var(--ink);
+}
+.maplibregl-map .maplibregl-popup-tip {
+  display: none;
+}
+:root .maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background: var(--surface);
+  color: var(--muted);
+}
+:root .maplibregl-map .maplibregl-ctrl-attrib-button {
+  display: none;
+}
+[data-theme='dark'] .maplibregl-ctrl-group {
+  background: #cdd7e5;
+}
