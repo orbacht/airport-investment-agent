@@ -12,6 +12,8 @@
     "data:download": "npm run download --workspace @airport-agent/data",
     "data:build": "npm run build --workspace @airport-agent/data",
     "data:check": "npm run check --workspace @airport-agent/data",
+    "build": "npm run build --workspace @airport-agent/web",
+    "start": "npm run start --workspace @airport-agent/server",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "vitest run"
   },
