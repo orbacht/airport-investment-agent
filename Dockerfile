@@ -18,6 +18,7 @@ COPY packages/scoring/package.json packages/scoring/
 COPY packages/server/package.json packages/server/
 COPY packages/web/package.json packages/web/
 RUN npm ci --omit=dev --workspace @airport-agent/server && npm cache clean --force
+COPY packages/scoring/src packages/scoring/src
 COPY packages/server/src packages/server/src
 COPY --from=build /app/packages/web/dist packages/web/dist
 COPY data/snapshot.duckdb data/snapshot.duckdb

@@ -2,16 +2,20 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import path from 'node:path';
-import { type LanguageModel, type ModelMessage, pipeUIMessageStreamToResponse, streamText, toUIMessageStream } from 'ai';
+import {
+  createUIMessageStream, isStepCount, type LanguageModel, type ModelMessage, pipeUIMessageStreamToResponse, streamText, toUIMessageStream,
+} from 'ai';
 import { z } from 'zod';
 import { LIMITS } from './config.ts';
 import { codeMatches, RateLimiter } from './limits.ts';
+import type { AirportData } from './airports.ts';
+import { unverifiedNumbers } from './numbers.ts';
 import { INSTRUCTIONS } from './prompt.ts';
-import type { SnapshotInfo } from './snapshot.ts';
+import { createTools } from './tools.ts';
 
 export interface AppOptions {
   model: LanguageModel;
-  snapshot: SnapshotInfo;
+  data: AirportData;
   webRoot: string;
   accessCode?: string | undefined;
   log?: (entry: Record<string, unknown>) => void;
@@ -56,6 +60,7 @@ const SECURITY_HEADERS = {
 
 export function createApp(options: AppOptions): Server {
   const log = options.log ?? ((entry) => console.log(JSON.stringify(entry)));
+  const tools = createTools(options.data);
   const perClient = new RateLimiter(LIMITS.perClientPerMinute, 60_000);
   const perDay = new RateLimiter(LIMITS.chatsPerDay, 24 * 60 * 60_000);
 
@@ -70,40 +75,59 @@ export function createApp(options: AppOptions): Server {
     const started = Date.now();
     const closed = new AbortController();
     res.on('close', () => closed.abort());
-    const result = streamText({
-      model: options.model,
-      instructions: INSTRUCTIONS,
-      messages,
-      maxOutputTokens: LIMITS.outputTokens,
-      maxRetries: 1,
-      abortSignal: AbortSignal.any([closed.signal, AbortSignal.timeout(LIMITS.answerMs)]),
-      // Ask the service not to keep the conversation.
-      providerOptions: { azure: { store: false } },
-      onEnd: ({ usage, finishReason }) =>
+    const userText = messages.flatMap((m) => (m.role === 'user' ? [String(m.content)] : [])).join('\n');
+    const stream = createUIMessageStream({
+      execute: async ({ writer }) => {
+        const result = streamText({
+          model: options.model,
+          instructions: INSTRUCTIONS,
+          messages,
+          tools,
+          stopWhen: isStepCount(LIMITS.steps),
+          // The last step must be an answer, and so must any step after too many tool calls.
+          prepareStep: ({ stepNumber, steps }) =>
+            stepNumber >= LIMITS.steps - 1 || steps.flatMap((s) => s.toolCalls).length >= LIMITS.toolCalls
+              ? { toolChoice: 'none' as const }
+              : {},
+          maxOutputTokens: LIMITS.outputTokens,
+          maxRetries: 1,
+          abortSignal: AbortSignal.any([closed.signal, AbortSignal.timeout(LIMITS.answerMs)]),
+          // Ask the service not to keep the conversation.
+          providerOptions: { azure: { store: false } },
+          onError: ({ error }) => log({ event: 'chat_error', ms: Date.now() - started, error: describe(error) }),
+        });
+        writer.merge(
+          toUIMessageStream({
+            stream: result.stream,
+            sendReasoning: false,
+            sendFinish: false,
+            onError: () => 'The model could not answer. Please try again.',
+          }),
+        );
+        const [steps, usage, finishReason] = await Promise.all([result.steps, result.totalUsage, result.finishReason]);
+        const answer = steps.map((s) => s.text).join('\n');
+        const unverified = unverifiedNumbers(answer, steps.flatMap((s) => s.toolResults.map((t) => t.output)), userText);
+        writer.write({ type: 'data-check', data: { unverifiedNumbers: unverified } });
+        writer.write({ type: 'finish' });
         log({
           event: 'chat',
           ms: Date.now() - started,
           finishReason,
+          tools: steps.flatMap((s) => s.toolCalls.map((c) => c.toolName)),
+          unverifiedNumbers: unverified.length,
           inputTokens: usage.inputTokens,
           outputTokens: usage.outputTokens,
-        }),
-      onError: ({ error }) => log({ event: 'chat_error', ms: Date.now() - started, error: describe(error) }),
+        });
+      },
+      onError: () => 'The model could not answer. Please try again.',
     });
-    await pipeUIMessageStreamToResponse({
-      response: res,
-      headers: SECURITY_HEADERS,
-      stream: toUIMessageStream({
-        stream: result.stream,
-        sendReasoning: false,
-        onError: () => 'The model could not answer. Please try again.',
-      }),
-    });
+    await pipeUIMessageStreamToResponse({ response: res, headers: SECURITY_HEADERS, stream });
   }
 
   async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = new URL(req.url ?? '/', 'http://localhost');
     if (url.pathname === '/api/health') {
-      return sendJson(res, 200, { status: 'ok', accessCodeRequired: Boolean(options.accessCode), snapshot: options.snapshot });
+      return sendJson(res, 200, { status: 'ok', accessCodeRequired: Boolean(options.accessCode), snapshot: options.data.info });
     }
     if (url.pathname === '/api/chat') {
       if (req.method !== 'POST') throw new HttpError(405, 'Use POST.');

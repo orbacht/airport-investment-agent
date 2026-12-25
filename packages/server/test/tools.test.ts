@@ -1,0 +1,116 @@
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AirportData } from '../src/airports.ts';
+import { createTools } from '../src/tools.ts';
+
+let data: AirportData;
+let run: (name: string, input: unknown) => Promise<any>;
+
+beforeAll(async () => {
+  data = await AirportData.open(path.resolve(import.meta.dirname, '..', '..', '..', 'data', 'snapshot.duckdb'));
+  const tools = createTools(data) as unknown as Record<string, { inputSchema: { parse(v: unknown): unknown }; execute(v: unknown): Promise<unknown> }>;
+  run = async (name, input) => {
+    const t = tools[name];
+    if (!t) throw new Error(name);
+    return t.execute(t.inputSchema.parse(input));
+  };
+});
+afterAll(() => data.close());
+
+describe('the four example questions', () => {
+  it('ranks New England only, and keeps the national rank', async () => {
+    const r = await run('rank_airports', { region: 'New England' });
+    expect(r.data.airports.map((a: { code: string }) => a.code).slice(0, 3)).toEqual(['BGR', 'BOS', 'HVN']);
+    expect(r.data.airports[1]).toMatchObject({ rankInSelection: 2, rank: 20, limitedBy: 'runway' });
+    expect(r.caveats.join()).toContain('never proven');
+  });
+
+  it('compares LAX and SNA congestion, with the SNA legal limit', async () => {
+    const r = await run('compare_airports', { codes: ['LAX', 'sna'] });
+    const [lax, sna] = r.data.airports;
+    expect(lax).toMatchObject({ lateDeparturesPct: 21, averageTaxiOutMinutes: 18.3 });
+    expect(sna).toMatchObject({ lateDeparturesPct: 21, averageTaxiOutMinutes: 16.1, limitedBy: 'regulation' });
+    expect(sna.officialLimit.url).toContain('ocair.com');
+  });
+
+  it('splits Anchorage distances into passenger, cargo and all', async () => {
+    const { data: d } = await run('flight_distances', { code: 'ANC' });
+    const at3000 = (g: { shares: { overMiles: number; percent: number }[] }) => g.shares.find((s) => s.overMiles === 3000)?.percent;
+    expect([at3000(d.passenger), at3000(d.cargo), at3000(d.all)]).toEqual([2.7, 51.8, 29.1]);
+  });
+
+  it('never claims to measure unmet demand at SFO', async () => {
+    const r = await run('unmet_demand_signals', { code: 'SFO' });
+    expect(r.data).toMatchObject({ unmetDemandIsMeasured: false, limitedBy: 'runway' });
+    expect(r.data.fullRoutes).toBeGreaterThan(0);
+    expect(r.data.fullRoutes).toBeLessThan(r.data.routesWithWeeklyService);
+  });
+});
+
+describe('finding airports', () => {
+  it('handles names, cities and old codes', async () => {
+    expect((await run('find_airport', { query: 'Los Angeles' })).data[0].code).toBe('LAX');
+    expect((await run('find_airport', { query: 'santa ana' })).data[0].code).toBe('SNA');
+    expect((await run('airport_details', { code: 'PBI' })).data.code).toBe('DJT');
+  });
+
+  it.each([
+    ['ZZZZ', 'not a US airport code'],
+    ['LHR', 'outside the US'],
+    ['WHP', 'Reliever airport'],
+  ])('explains why %s is not scored', async (code, reason) => {
+    const r = await run('airport_details', { code });
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain(reason);
+  });
+
+  it('fails the whole comparison when one code is unknown', async () => {
+    expect((await run('compare_airports', { codes: ['SFO', 'ZZZZ'] })).ok).toBe(false);
+  });
+});
+
+describe('ranking options', () => {
+  it('filters by size and limit type', async () => {
+    const r = await run('rank_airports', { minDepartingPassengers: 5_000_000, limitedBy: 'terminal', limit: 15 });
+    for (const a of r.data.airports) {
+      expect(a.departingPassengers).toBeGreaterThanOrEqual(5_000_000);
+      expect(a.limitedBy).toBe('terminal');
+    }
+  });
+
+  it('applies custom weights and reports them', async () => {
+    const weights = { growth: 0, loadFactor: 0, congestion: 0, scale: 100 };
+    const r = await run('rank_airports', { weights, limit: 1 });
+    expect(r.data).toMatchObject({ weights, airports: [{ code: 'ATL', rank: 1 }] });
+  });
+
+  it.each([
+    ['rank_airports', { limit: 500 }],
+    ['rank_airports', { weights: { growth: 0, loadFactor: 0, congestion: 0, scale: 0 } }],
+    ['rank_airports', { states: ["CA'; DROP TABLE airports"] }],
+    ['compare_airports', { codes: ['SFO'] }],
+    ['flight_distances', { code: 'ANC', cutoffMiles: [-1] }],
+  ])('rejects invalid input to %s: %o', async (name, input) => {
+    await expect(run(name, input)).rejects.toThrow();
+  });
+});
+
+it('lists relievers near a busy airport, nearest first', async () => {
+  const { data: d } = await run('airport_details', { code: 'SFO' });
+  const miles = d.nearbyRelievers.map((r: { miles: number }) => r.miles);
+  expect(miles.length).toBeGreaterThan(0);
+  expect(miles).toEqual([...miles].sort((a, b) => a - b));
+  expect(Math.max(...miles)).toBeLessThanOrEqual(40);
+});
+
+it('gives every successful result a period and sources', async () => {
+  for (const [name, input] of [
+    ['airport_details', { code: 'HVN' }],
+    ['top_routes', { code: 'BOS' }],
+    ['rank_airports', {}],
+  ] as const) {
+    const r = await run(name, input);
+    expect(r).toMatchObject({ ok: true, period: '2025-10 to 2026-09' });
+    expect(r.sources.length).toBeGreaterThan(0);
+  }
+});

@@ -36,6 +36,10 @@ export const LIMITS = {
   messageChars: 2_000,
   outputTokens: 2_000,
   answerMs: 60_000,
+  /** Model turns for one question, including the final answer. */
+  steps: 6,
+  /** After this many tool calls the model must answer. */
+  toolCalls: 8,
   perClientPerMinute: 20,
   /** Caps total spending even if the access code leaks. */
   chatsPerDay: 300,

@@ -1,12 +1,12 @@
+import { AirportData } from './airports.ts';
 import { createApp } from './app.ts';
 import { readConfig } from './config.ts';
 import { createModel } from './model.ts';
-import { readSnapshotInfo } from './snapshot.ts';
 
 const config = readConfig(process.env);
 const server = createApp({
   model: createModel(config),
-  snapshot: await readSnapshotInfo(config.SNAPSHOT_PATH),
+  data: await AirportData.open(config.SNAPSHOT_PATH),
   webRoot: config.WEB_ROOT,
   accessCode: config.ACCESS_CODE,
 });

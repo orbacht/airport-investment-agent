@@ -5,48 +5,68 @@ import os from 'node:os';
 import path from 'node:path';
 import { simulateReadableStream } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { AirportData } from '../src/airports.ts';
 import { createApp } from '../src/app.ts';
 import { LIMITS, readConfig } from '../src/config.ts';
 import { RateLimiter } from '../src/limits.ts';
 
 const CODE = 'test-access-code';
+const SNAPSHOT = path.resolve(import.meta.dirname, '..', '..', '..', 'data', 'snapshot.duckdb');
+let data: AirportData;
 let server: Server;
 let base: string;
 let model: MockLanguageModelV4;
 let logs: Record<string, unknown>[];
 
+const usage = {
+  inputTokens: { total: 3, noCache: 3, cacheRead: undefined, cacheWrite: undefined },
+  outputTokens: { total: 2, text: 2, reasoning: undefined },
+};
+type Chunk = Awaited<ReturnType<MockLanguageModelV4['doStream']>>['stream'] extends ReadableStream<infer C> ? C : never;
+const text = (delta: string): Chunk[] => [
+  { type: 'text-start' as const, id: 't' },
+  { type: 'text-delta' as const, id: 't', delta },
+  { type: 'text-end' as const, id: 't' },
+  { type: 'finish' as const, finishReason: { unified: 'stop' as const, raw: undefined }, usage },
+];
+const call = (toolName: string, input: unknown): Chunk[] => [
+  { type: 'tool-call' as const, toolCallId: `c${Math.random()}`, toolName, input: JSON.stringify(input) },
+  { type: 'finish' as const, finishReason: { unified: 'tool-calls' as const, raw: undefined }, usage },
+];
+/** Plays one list per model step, and repeats the last one. */
+function answers(steps: Chunk[][]) {
+  let i = 0;
+  return new MockLanguageModelV4({
+    doStream: async () => ({ stream: simulateReadableStream({ chunks: steps[Math.min(i++, steps.length - 1)] ?? [] }) }),
+  });
+}
+const start = async (next: MockLanguageModelV4) => {
+  await new Promise((resolve) => server.close(resolve));
+  model = next;
+  server = createApp({ model, webRoot: os.tmpdir(), accessCode: CODE, data, log: (entry) => logs.push(entry) });
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+};
+
 const say = (text: string, role = 'user') => ({ id: '1', role, parts: [{ type: 'text', text }] });
 const post = (messages: unknown[], headers: Record<string, string> = { 'x-access-code': CODE }) =>
   fetch(`${base}/api/chat`, { method: 'POST', headers, body: JSON.stringify({ messages }) });
+
+beforeAll(async () => {
+  data = await AirportData.open(SNAPSHOT);
+});
+afterAll(() => data.close());
 
 beforeEach(async () => {
   const webRoot = await mkdtemp(path.join(os.tmpdir(), 'web-'));
   await writeFile(path.join(webRoot, 'index.html'), '<h1>hi</h1>');
   await writeFile(path.join(webRoot, '..', 'outside.txt'), 'secret');
   logs = [];
-  model = new MockLanguageModelV4({
-    doStream: async () => ({
-      stream: simulateReadableStream({
-        chunks: [
-          { type: 'text-start', id: 't' },
-          { type: 'text-delta', id: 't', delta: 'Hello analyst' },
-          { type: 'text-end', id: 't' },
-          {
-            type: 'finish',
-            finishReason: { unified: 'stop', raw: undefined },
-            usage: {
-              inputTokens: { total: 3, noCache: 3, cacheRead: undefined, cacheWrite: undefined },
-              outputTokens: { total: 2, text: 2, reasoning: undefined },
-            },
-          },
-        ],
-      }),
-    }),
-  });
+  model = answers([text('Hello analyst')]);
   server = createApp({
     model, webRoot, accessCode: CODE,
-    snapshot: { routesThrough: '2026-09', airports: 516 },
+    data,
     log: (entry) => logs.push(entry),
   });
   await new Promise<void>((resolve) => server.listen(0, resolve));
@@ -85,6 +105,37 @@ describe('chat', () => {
     for (let i = 0; i <= LIMITS.perClientPerMinute; i++) statuses.push((await send(i)).status);
     expect(statuses.slice(0, -1).every((s) => s === 401)).toBe(true);
     expect(statuses.at(-1)).toBe(429);
+  });
+});
+
+describe('agent loop', () => {
+  it('runs a tool, answers from it and reports no unverified numbers', async () => {
+    await start(answers([call('flight_distances', { code: 'ANC' }), text('2.7% of passenger flights and 51.8% of cargo flights are over 3,000 miles.')]));
+    const body = await (await post([say('Long haul at Anchorage?')])).text();
+    expect(body).toContain('"unverifiedNumbers":[]');
+    expect(logs).toEqual([expect.objectContaining({ tools: ['flight_distances'], unverifiedNumbers: 0 })]);
+  });
+
+  it('flags a number that no tool returned', async () => {
+    await start(answers([call('flight_distances', { code: 'ANC' }), text('About 63.4% are long haul.')]));
+    expect(await (await post([say('Long haul at Anchorage?')])).text()).toContain('"unverifiedNumbers":["63.4"]');
+  });
+
+  it('flags numbers given without any tool call', async () => {
+    await start(answers([text('Atlanta has 104,653,451 passengers.')]));
+    expect(await (await post([say('Busiest airport?')])).text()).toContain('"unverifiedNumbers":["104,653,451"]');
+  });
+
+  it('stops offering tools at the step limit', async () => {
+    await start(answers([call('top_routes', { code: 'SFO' })]));
+    await (await post([say('Loop forever')])).text();
+    expect(model.doStreamCalls).toHaveLength(LIMITS.steps);
+    expect(model.doStreamCalls.at(-1)?.toolChoice).toEqual({ type: 'none' });
+  });
+
+  it('survives an invalid tool input', async () => {
+    await start(answers([call('airport_details', { code: "'; DROP TABLE airports" }), text('Please check the code.')]));
+    expect(await (await post([say('Hi')])).text()).toContain('Please check the code.');
   });
 });
 
