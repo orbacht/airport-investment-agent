@@ -1,0 +1,27 @@
+# Dependencies and build output
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Raw downloads and caches (rebuilt by npm run data:build)
+data/raw/
+data/tmp/
+*.duckdb.wal
+
+# Source PDFs are cited by URL, never stored here
+*.pdf
+
+# Internal planning notes
+docs/PLAN.md
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+.azure/
+.claude/settings.local.json
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db
