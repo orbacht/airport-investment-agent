@@ -1,0 +1,201 @@
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import path from 'node:path';
+import { type LanguageModel, type ModelMessage, pipeUIMessageStreamToResponse, streamText, toUIMessageStream } from 'ai';
+import { z } from 'zod';
+import { LIMITS } from './config.ts';
+import { codeMatches, RateLimiter } from './limits.ts';
+import { INSTRUCTIONS } from './prompt.ts';
+import type { SnapshotInfo } from './snapshot.ts';
+
+export interface AppOptions {
+  model: LanguageModel;
+  snapshot: SnapshotInfo;
+  webRoot: string;
+  accessCode?: string | undefined;
+  log?: (entry: Record<string, unknown>) => void;
+}
+
+class HttpError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/** Only user and assistant text is accepted, so a client cannot inject instructions. */
+const ChatRequest = z.object({
+  messages: z
+    .array(
+      z.object({
+        role: z.enum(['user', 'assistant']),
+        parts: z.array(z.looseObject({ type: z.string(), text: z.string().optional() })),
+      }),
+    )
+    .min(1)
+    .max(LIMITS.messages),
+});
+
+const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.json': 'application/json',
+  '.woff2': 'font/woff2',
+};
+
+const SECURITY_HEADERS = {
+  'Content-Security-Policy':
+    "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+};
+
+export function createApp(options: AppOptions): Server {
+  const log = options.log ?? ((entry) => console.log(JSON.stringify(entry)));
+  const perClient = new RateLimiter(LIMITS.perClientPerMinute, 60_000);
+  const perDay = new RateLimiter(LIMITS.chatsPerDay, 24 * 60 * 60_000);
+
+  async function chat(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (!perClient.allow(clientIp(req))) throw new HttpError(429, 'Too many messages. Please wait a minute.');
+    if (options.accessCode && !codeMatches(header(req, 'x-access-code'), options.accessCode)) {
+      throw new HttpError(401, 'The access code is missing or wrong.');
+    }
+    const messages = toModelMessages(await readJson(req));
+    if (!perDay.allow('all')) throw new HttpError(429, 'The daily message limit is reached. Please try again tomorrow.');
+
+    const started = Date.now();
+    const closed = new AbortController();
+    res.on('close', () => closed.abort());
+    const result = streamText({
+      model: options.model,
+      instructions: INSTRUCTIONS,
+      messages,
+      maxOutputTokens: LIMITS.outputTokens,
+      maxRetries: 1,
+      abortSignal: AbortSignal.any([closed.signal, AbortSignal.timeout(LIMITS.answerMs)]),
+      // Ask the service not to keep the conversation.
+      providerOptions: { azure: { store: false } },
+      onEnd: ({ usage, finishReason }) =>
+        log({
+          event: 'chat',
+          ms: Date.now() - started,
+          finishReason,
+          inputTokens: usage.inputTokens,
+          outputTokens: usage.outputTokens,
+        }),
+      onError: ({ error }) => log({ event: 'chat_error', ms: Date.now() - started, error: describe(error) }),
+    });
+    await pipeUIMessageStreamToResponse({
+      response: res,
+      headers: SECURITY_HEADERS,
+      stream: toUIMessageStream({
+        stream: result.stream,
+        sendReasoning: false,
+        onError: () => 'The model could not answer. Please try again.',
+      }),
+    });
+  }
+
+  async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const url = new URL(req.url ?? '/', 'http://localhost');
+    if (url.pathname === '/api/health') {
+      return sendJson(res, 200, { status: 'ok', accessCodeRequired: Boolean(options.accessCode), snapshot: options.snapshot });
+    }
+    if (url.pathname === '/api/chat') {
+      if (req.method !== 'POST') throw new HttpError(405, 'Use POST.');
+      return chat(req, res);
+    }
+    if (url.pathname.startsWith('/api/')) throw new HttpError(404, 'Not found.');
+    if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Use GET.');
+    return sendFile(res, options.webRoot, url.pathname);
+  }
+
+  return createServer((req, res) => {
+    route(req, res).catch((error: unknown) => {
+      const known = error instanceof HttpError;
+      if (!known) log({ event: 'server_error', error: describe(error) });
+      if (res.headersSent) return res.destroy();
+      sendJson(res, known ? error.status : 500, { error: known ? error.message : 'Something went wrong.' });
+    });
+  });
+}
+
+function toModelMessages(body: unknown): ModelMessage[] {
+  const parsed = ChatRequest.safeParse(body);
+  if (!parsed.success) throw new HttpError(400, 'The message format is not valid, or the conversation is too long.');
+  const messages = parsed.data.messages
+    .map(({ role, parts }) => ({
+      role,
+      content: parts.flatMap((p) => (p.type === 'text' && p.text ? [p.text] : [])).join('\n').trim(),
+    }))
+    .filter((m) => m.content);
+  const last = messages.at(-1);
+  if (last?.role !== 'user') throw new HttpError(400, 'The last message must come from the user.');
+  if (messages.some((m) => m.role === 'user' && m.content.length > LIMITS.messageChars)) {
+    throw new HttpError(400, `Please keep each message under ${LIMITS.messageChars} characters.`);
+  }
+  return messages;
+}
+
+async function readJson(req: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req as AsyncIterable<Buffer>) {
+    size += chunk.length;
+    if (size > LIMITS.bodyBytes) throw new HttpError(413, 'The conversation is too long. Please start a new one.');
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    throw new HttpError(400, 'The request is not valid JSON.');
+  }
+}
+
+async function sendFile(res: ServerResponse, root: string, pathname: string): Promise<void> {
+  let relative: string;
+  try {
+    relative = decodeURIComponent(pathname);
+  } catch {
+    throw new HttpError(400, 'Bad path.');
+  }
+  const file = path.resolve(root, `.${relative === '/' ? '/index.html' : relative}`);
+  if (!file.startsWith(path.resolve(root) + path.sep)) throw new HttpError(404, 'Not found.');
+  const info = await stat(file).catch(() => undefined);
+  if (!info?.isFile()) throw new HttpError(404, 'Not found.');
+  res.writeHead(200, {
+    ...SECURITY_HEADERS,
+    'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream',
+    'Content-Length': info.size,
+    // Vite puts a content hash in every name under /assets.
+    'Cache-Control': relative.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+  });
+  if (res.req.method === 'HEAD') return void res.end();
+  createReadStream(file).on('error', () => res.destroy()).pipe(res);
+}
+
+function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  res.writeHead(status, { ...SECURITY_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(body));
+}
+
+const header = (req: IncomingMessage, name: string): string | undefined => {
+  const value = req.headers[name];
+  return Array.isArray(value) ? value[0] : value;
+};
+
+/** The ingress adds the caller's address last. Earlier entries can be forged by the caller. */
+function clientIp(req: IncomingMessage): string {
+  return header(req, 'x-forwarded-for')?.split(',').at(-1)?.trim() || req.socket.remoteAddress || 'unknown';
+}
+
+/** Error text without request bodies or headers, which could hold user text or tokens. */
+function describe(error: unknown): string {
+  if (!(error instanceof Error)) return 'unknown error';
+  const status = 'statusCode' in error ? ` (HTTP ${String(error.statusCode)})` : '';
+  return `${error.name}${status}: ${error.message}`.slice(0, 500);
+}
