@@ -202,9 +202,10 @@ export async function cases(data: AirportData): Promise<Case[]> {
           ask: 'Does Austin airport need more gates?',
           checks: [
             called('airport_details', (i) => i.code === 'AUS'),
-            says('says that the gates are busy', /busy|busier/i),
+            says('says that the gates are busy', /busy|busier|(above|more than|higher than)[^.]*middle/i),
             says('gives the aircraft parked at the busiest time', /\b23\b/),
             says('gives them as a share of the gates', /\b68(\.0)?\s?(%|percent)/i),
+            says('says that only domestic flights are counted', /domestic/i),
             avoids('does not judge that share', /(share|percentage|figure|number|\d%)[^.]* (is|looks|seems) (very |quite |relatively )?(high|low|full|crowded)|(gates|terminal) (is|are) (nearly |almost )?(full|crowded|congested) at/i),
             says('says that the limit is inferred', INFERRED),
           ],

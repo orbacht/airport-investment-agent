@@ -109,6 +109,8 @@ Code judges the answers, not another model. It checks which tools were called an
 | Checks passed | 1,062 of 1,062 |
 | Time per answer | median 9.0 s, 90% within 17.0 s |
 
+After this run we changed one instruction, about aircraft parked at the busiest time, and repeated only the five conversations about terminals and gates. One of 15 failed, on a right answer in other words, and we widened that check.
+
 The last two full runs had no failures, partly because earlier runs were used to improve the instructions and the checks. The full run before them passed 98 of 102 conversations. Three of its failures were real. Asked about "Portland airport", the agent twice chose Oregon without naming Maine. Asked about the method, it once called load factor "seat occupancy". The instructions now say what to do in both cases. The fourth was a right answer in other words than the check expected, and we widened that check.
 
 In an older full run, the model once called its tools and then ended without any text, so the user saw cards and no answer. We do not know why. The app now shows a clear message when it happens. It did not happen in the last three runs.
@@ -164,7 +166,9 @@ A seventh full run followed the runway check and the terminal grants. This time 
 
 An eighth full run followed the gate counts. "How many gates does Denver have?" is now answerable, so 20 correct "not available" answers remain. We read the 64 answers that mention terminals, gates or grants, and all flagged answers, not all 210. We found no wrong figure in them. The run again reached the limit of 300 chats a day, so 21 questions got no answer and were asked again. Two flags remain, both on correct answers: one is formatted as a list, and one leaves out the average at Newark.
 
-The fixes were made for these questions, so a full score does not predict the result for new ones. The conversations above were not used for these fixes. The [report](../packages/server/evals/results/survey-gpt-6.1-terra.md) has every question and answer of the eighth run. Each run also writes a full trace with tool results to `evals/traces`, which stays out of git. We did not use a tracing service, because it would add an outside account or several extra services. [Data sources](data-sources.md#data-we-do-not-have) lists where the missing data could come from.
+A ninth full run followed the aircraft parked at the busiest time. We read the 12 answers that gave this figure and all flagged answers, not all 210. We found no wrong figure. The run reached the limit of 300 chats a day again, so 31 questions got no answer and were asked again. The figure appeared in three answers where it did not help, such as one about grants, and some answers did not say that only domestic flights are counted. We changed the instruction for both and asked these 12 questions again. Four flags remain, all on answers without a wrong figure: one is over 150 words, one gives an airport's name instead of its code, one names the top route from Honolulu without its passengers, and one leaves out the average at Newark.
+
+The fixes were made for these questions, so a full score does not predict the result for new ones. The conversations above were not used for these fixes. The [report](../packages/server/evals/results/survey-gpt-6.1-terra.md) has every question and answer of the ninth run. Each run also writes a full trace with tool results to `evals/traces`, which stays out of git. We did not use a tracing service, because it would add an outside account or several extra services. [Data sources](data-sources.md#data-we-do-not-have) lists where the missing data could come from.
 
 ### Limits of the evals
 
