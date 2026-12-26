@@ -97,9 +97,10 @@ resource app 'Microsoft.App/containerApps@2025-01-01' = {
           probes: ready ? [{ type: 'Liveness', httpGet: { path: '/api/health', port: 8080 }, periodSeconds: 30 }] : []
         }
       ]
-      // One replica at most, because rate limits are kept in memory. Scales to zero when idle.
-      // Excel reports are kept in memory for 10 minutes, so the app stays up a little longer than that.
-      scale: { minReplicas: 0, maxReplicas: 1, cooldownPeriod: 900 }
+      // One replica at most, because rate limits are kept in memory. One is always on, so that the first
+      // visit is fast. With minReplicas 0 it costs less, and the cooldown keeps Excel reports available
+      // for their 10 minutes before the app shuts down.
+      scale: { minReplicas: 1, maxReplicas: 1, cooldownPeriod: 900 }
     }
   }
 }

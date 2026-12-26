@@ -56,7 +56,7 @@ Custom weights are a tool input, so they appear in the result. There is no other
 - **Size:** all airports fit in the main sheet. The optional sheets take up to 30 airports.
 - **Storage:** files stay in server memory for 10 minutes and are then deleted. A download needs the access code and an id that cannot be guessed. A restart or a new deployment removes files earlier, and the page then offers to create the file again.
 
-The app normally shuts down after 5 idle minutes, so it now waits 15.
+One server is always on, so a first visit is fast and reports are not lost to an idle shutdown. `minReplicas` in `infra/app.bicep` controls this.
 
 ## Voice
 
