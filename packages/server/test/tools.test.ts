@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AirportData } from '../src/airports.ts';
+import { unverifiedNumbers } from '../src/numbers.ts';
 import { createTools } from '../src/tools.ts';
 
 let data: AirportData;
@@ -77,6 +78,15 @@ it.each([
   expect((await run('find_airport', { query })).data[0].code).toBe(code);
 });
 
+it.each(['SEA', 'LGA', 'SAN'])('confirms the year 2019 in answers about %s', async (code) => {
+  const results = [
+    await run('unmet_demand_signals', { code }),
+    await run('airport_details', { code }),
+    await run('compare_airports', { codes: [code, 'ATL'] }),
+  ];
+  for (const r of results) expect(unverifiedNumbers('Passengers changed since 2019.', [r], '')).toEqual([]);
+});
+
 describe('ranking options', () => {
   it('lists up to 25 airports, and counts only those with a rank', async () => {
     const r = await run('rank_airports', { limit: 25 });
@@ -98,6 +108,14 @@ describe('ranking options', () => {
       expect(a.departingPassengers).toBeGreaterThanOrEqual(5_000_000);
       expect(a.limitedBy).toBe('terminal');
     }
+  });
+
+  it('gives the default weights only when others are used, so an answer can name both', async () => {
+    const weights = { growth: 60, loadFactor: 25, congestion: 25, scale: 20 };
+    const custom = await run('rank_airports', { weights, limit: 1 });
+    expect(unverifiedNumbers('The growth weight went from 30 to 60.', [custom], '')).toEqual([]);
+    expect((await run('compare_airports', { codes: ['BOS', 'JFK'], weights })).data.defaultWeights.growth).toBe(30);
+    expect((await run('rank_airports', { limit: 1 })).data.defaultWeights).toBeUndefined();
   });
 
   it('applies custom weights and reports them', async () => {

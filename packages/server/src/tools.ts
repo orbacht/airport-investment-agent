@@ -24,6 +24,15 @@ const Weights = z
 const NewWeights = Weights.describe(`Relative importance of each score part. Use only when the user asks for other weights. The defaults are growth ${DEFAULT_WEIGHTS.growth}, loadFactor ${DEFAULT_WEIGHTS.loadFactor}, congestion ${DEFAULT_WEIGHTS.congestion}, scale ${DEFAULT_WEIGHTS.scale}. Keep the default for every part the user does not mention: growth twice as important is growth ${DEFAULT_WEIGHTS.growth * 2} and the rest unchanged.`,
 );
 
+/** The number check reads values, not field names, so the year must also be in a value. */
+const BASELINE_2019 = 'calendar year 2019';
+
+/** Lets an answer say what changed, such as growth from 30 to 60. Empty for the default weights. */
+function replacedWeights(weights: typeof DEFAULT_WEIGHTS): { defaultWeights?: typeof DEFAULT_WEIGHTS } {
+  const changed = Object.entries(DEFAULT_WEIGHTS).some(([part, value]) => weights[part as keyof typeof weights] !== value);
+  return changed ? { defaultWeights: DEFAULT_WEIGHTS } : {};
+}
+
 /** Most airports in one list. The Excel report has no such limit. */
 const MAX_LISTED = 25;
 
@@ -147,6 +156,7 @@ export function createTools(data: AirportData, reports = new ReportStore()) {
         return done(
           {
             weights,
+            ...replacedWeights(weights),
             rankIsNational: true,
             airportsRanked: ranked.length,
             airportsMatching: matching.length,
@@ -210,7 +220,7 @@ export function createTools(data: AirportData, reports = new ReportStore()) {
         const caveats: string[] = [CAVEATS.method, CAVEATS.onTime, CAVEATS.shutdown, CAVEATS.terminal, CAVEATS.runwayLength];
         if (found.some((s) => s.metrics.missingReportsPct > 2)) caveats.push(CAVEATS.gaps);
         return done(
-          { weights, airports: found.map((s) => details(s, applyWeights(s, weights).score)) },
+          { weights, ...replacedWeights(weights), airports: found.map((s) => details(s, applyWeights(s, weights).score)) },
           [SOURCES.routes, SOURCES.onTime, SOURCES.capacity, SOURCES.runways],
           caveats,
         );
@@ -298,6 +308,7 @@ export function createTools(data: AirportData, reports = new ReportStore()) {
             loadFactorPct: round(score.metrics.loadFactorPct),
             growthLastYearPct: round(score.metrics.growthLastYearPct),
             growthSince2019Pct: round(score.metrics.growthSince2019Pct),
+            growthSince2019ComparedWith: BASELINE_2019,
             fullRouteThresholdPct: FULL,
             routesWithWeeklyService: routes.length,
             fullRoutes: full.length,
@@ -519,6 +530,7 @@ function details(s: ComponentScores, score: number | null) {
     departingPassengers: m.passengers,
     growthLastYearPct: round(m.growthLastYearPct),
     growthComparedWith: `${PRIOR_WINDOW.from} to ${PRIOR_WINDOW.to}`,
+    growthSince2019ComparedWith: BASELINE_2019,
     growthSince2019Pct: round(m.growthSince2019Pct),
     loadFactorPct: round(m.loadFactorPct),
     lateDeparturesPct: round(m.lateDeparturesPct),
