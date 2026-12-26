@@ -4,7 +4,7 @@ Code computes every score, rank and diagnosis in `packages/scoring`. The languag
 
 There are two separate results. The **score** says how much pressure and opportunity an airport shows. The **diagnosis** says what limits growth, and whether construction would help. An airport can score high and still be a poor terminal investment, because its runways are the limit.
 
-The figures below use October 2025 to September 2026, the last 12 months that route and on-time data share. To print the rankings, run `npm run score:report`.
+The figures below use September 2025 to August 2026, the last 12 months that the BTS airport API, the route file and the on-time file share. Passengers and seats come from the API. Departures come from the route file, because the API counts cargo flights too. To print the rankings, run `npm run score:report`.
 
 ## Score
 
@@ -23,7 +23,7 @@ The score measures opportunity, not profit. We have no cost or revenue data.
 
 ### Missing data
 
-51 tier 1 airports have no on-time data, so congestion cannot be scored. We leave the component out, scale up the other weights, set confidence to low, and show the range the score could have if the missing part were 0 or 100. New Haven scores 71.8, with a range of 53.8 to 78.8. An airport with less than half of the weight known gets no score; this affects only Kake, Alaska.
+52 tier 1 airports have no on-time data, so congestion cannot be scored. We leave the component out, scale up the other weights, set confidence to low, and show the range the score could have if the missing part were 0 or 100. New Haven scores 71.5, with a range of 53.6 to 78.6. An airport with less than half of the weight known gets no score; this affects only Kake, Alaska.
 
 ### Confidence
 
@@ -35,7 +35,7 @@ Confidence is about data quality, not about the investment.
 
 ### Stability
 
-Every rank comes with a range. We rank again with each weight 10 points higher and lower, and with equal weights. Orlando ranks 1st and stays between 1st and 5th. LAX ranks 89th but moves between 39th and 137th, so its position depends on the weights.
+Every rank comes with a range. We rank again with each weight 10 points higher and lower, and with equal weights. Orlando ranks 1st and stays between 1st and 4th. LAX ranks 95th but moves between 44th and 141st, so its position depends on the weights.
 
 ## Diagnosis
 
@@ -59,9 +59,9 @@ Runway use is an estimate: average daily takeoffs and landings, spread over 16 h
 
 | Diagnosis | Airports |
 |---|---|
-| Demand | 249 |
-| Unclear | 151 |
-| Terminal | 104 |
+| Demand | 253 |
+| Unclear | 145 |
+| Terminal | 106 |
 | Runway | 10 (BOS, DCA, EWR, JFK, LGA, MIA, ORD, SAN, SEA, SFO) |
 | Regulation | 1 (SNA) |
 
@@ -77,12 +77,12 @@ Santa Ana's limit is 12.2 or 12.5 million passengers a year from 2026 through 20
 
 | Airport | Score | Rank of 515 | Rank range | Diagnosis | Confidence in the diagnosis |
 |---|---|---|---|---|---|
-| SFO | 77.6 | 11 | 5 to 30 | Runway | High |
-| LAX | 65.6 | 89 | 39 to 137 | Demand: 17% below 2019 | Medium |
-| SNA | 64.8 | 96 | 76 to 125 | Regulation | High |
-| ANC | 51.5 | 203 | 171 to 242 | Unclear | Low |
+| SFO | 77.2 | 11 | 5 to 31 | Runway | High |
+| LAX | 65.2 | 95 | 44 to 141 | Demand: 17% below 2019 | Medium |
+| SNA | 65.9 | 87 | 70 to 111 | Regulation | High |
+| ANC | 50.4 | 214 | 181 to 245 | Unclear | Low |
 
-In New England, the highest scores with a likely terminal limit are Bangor (79.3), New Haven (71.8, low confidence), Portsmouth (69.7) and Portland, Maine (66.9). Boston scores 73.7 but is limited by its runways.
+In New England, the highest scores with a likely terminal limit are Bangor (77.8), New Haven (71.5), Portsmouth (68.6) and Portland, Maine (66.4), all with low confidence in the limit. Boston scores 73.7 but is limited by its runways.
 
 ## What-if simulator
 

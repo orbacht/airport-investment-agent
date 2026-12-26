@@ -7,21 +7,28 @@ An investor in airport modernization wants to know where renovation would pay of
 1. **Where is the pressure?** A score from 0 to 100, computed by code.
 2. **Would construction relieve it?** A diagnosis of what limits growth: terminal, runway, regulation or weak demand.
 
-The second question matters most. San Francisco scores 77.6 and ranks 11th of 515, but its runways are the limit, so a new terminal alone would add few flights. A ranking alone would send the money to the wrong place.
+The second question matters most. San Francisco scores 77.2 and ranks 11th of 515, but its runways are the limit, so a new terminal alone would add few flights. A ranking alone would send the money to the wrong place.
 
 ## How it works
 
 ```
-Public files and APIs ──> snapshot (DuckDB) ──> scoring code ──> tools ──> language model ──> answer
+Public APIs and files ──> snapshot (DuckDB) ──> scoring code ──> tools ──> language model ──> answer
                                                      │             └────────────────────────> cards
                                                      └──> side panel: sliders, map, simulator
+FAA live status ─────────────────────────────────────> one tool, never the score
 ```
 
 One container holds the React page, the Node server and the read-only data. The scoring code is shared, so the side panel and the chat give the same result. A test checks this.
 
 ## Data
 
-Two public APIs are called when the snapshot is built. The FAA runway data in the National Transportation Atlas Database gives runway counts and lengths. The BTS airport summary checks our departure counts. Routes, delays and airport categories come from public BTS and FAA files, because we found no public API for them. The app makes no live data calls: the sources change monthly or less often, and a fixed snapshot gives repeatable scores. [Data sources](data-sources.md) has every link and period.
+We use a public API wherever a suitable one exists, and files only where none does.
+
+- **APIs, when the snapshot is built:** the BTS airport summary gives passengers and seats, which drive growth, load factor and scale. The National Transportation Atlas Database gives FAA coordinates and runways.
+- **API, live in the chat:** the FAA status feed gives current delays and notices. It never changes a score or a rank. If it fails, the agent says that the status is unknown.
+- **Files:** routes, airlines, delays, airport categories and runway rates. We found no suitable public API for them. One for international routes exists, but it ends in June 2026 and has no domestic routes.
+
+Scores use a fixed snapshot because its sources change monthly or less often, and because it gives repeatable results. [Data sources](data-sources.md#public-apis-and-files) has every link, period and API we checked.
 
 ## Scoring
 
@@ -32,9 +39,9 @@ Two public APIs are called when the snapshot is built. The FAA runway data in th
 | Congestion | 25 | Late departures and long taxi times show strain |
 | Scale | 20 | The same percentage helps more people at a larger airport |
 
-Each value becomes a position among 402 primary airports, so one extreme cannot dominate. **The weights are judgment calls.** Users can change them with sliders or by asking. Every rank comes with the range it takes when the weights shift: Orlando stays between 1st and 5th, while Los Angeles moves between 39th and 137th and should not be read as a precise rank.
+Each value becomes a position among 402 primary airports, so one extreme cannot dominate. **The weights are judgment calls.** Users can change them with sliders or by asking. Every rank comes with the range it takes when the weights shift: Orlando stays between 1st and 4th, while Los Angeles moves between 44th and 141st and should not be read as a precise rank.
 
-Small airports can rank high. Bangor leads New England with 472,455 departing passengers a year. We kept this, because growth there is real, but the agent says when an airport is small and can filter by size.
+Small airports can rank high. Bangor leads New England with 477,626 departing passengers a year. We kept this, because growth there is real, but the agent says when an airport is small and can filter by size.
 
 The page explains all this under "How to read the results". The guide, the Excel report and the agent use one shared text, so they cannot disagree.
 
@@ -42,7 +49,7 @@ The page explains all this under "How to read the results". The guide, the Excel
 
 Rules run from the limit that money cannot fix to the one it can: a legal passenger limit, then runways or airspace, then weak demand, then the terminal.
 
-**"Terminal" is reached by elimination.** It means that demand is strong and nothing else explains the limit. It never has high confidence, and the agent says that it is inferred. Of 515 ranked airports, 104 get this result, and 97 of those have low confidence. The main reason is that we have FAA runway rates for only 34 airports.
+**"Terminal" is reached by elimination.** It means that demand is strong and nothing else explains the limit. It never has high confidence, and the agent says that it is inferred. Of 515 ranked airports, 106 get this result, and 99 of those have low confidence. The main reason is that we have FAA runway rates for only 34 airports.
 
 Thresholds are judgment calls too. We moved each by 10%. Most changes affect at most three large or medium airports. The 75% load factor is the exception. [Scoring](scoring.md) has the details.
 
@@ -55,9 +62,9 @@ Thresholds are judgment calls too. We moved each by 10%. Most changes affect at 
 | Data cleaning, scores, ranks, diagnosis, percentages, simulator | Code |
 | Cards, follow-up buttons, sliders, map, Excel reports | Code |
 
-The model is `gpt-6.1-terra` on Azure OpenAI. It has thirteen typed tools with checked inputs. It cannot run SQL or reach the internet. After each answer, code compares every number written in digits with the tool results, and the page marks those that match nothing. This catches most invented figures, not all: a small number can match an unrelated figure by chance.
+The model is `gpt-6.1-terra` on Azure OpenAI. It has fourteen typed tools with checked inputs. It cannot run SQL or choose a web address. One tool reads the FAA status feed, whose address is fixed in the code. After each answer, code compares every number written in digits with the tool results, and the page marks those that match nothing. This catches most invented figures, not all: a small number can match an unrelated figure by chance.
 
-We test it with scripted conversations against the real model: the four example questions with follow-ups, attempts to break the rules, and questions the data cannot answer. Code checks the answers against figures read from the data. Results are in [Agent](agent.md#evals).
+We test it with scripted conversations against the real model: the four example questions with follow-ups, attempts to break the rules, questions the data cannot answer, and questions about live status. Code checks the answers against figures read from the data. Results are in [Agent](agent.md#evals).
 
 The code was written with an AI coding assistant, under the rules in `CLAUDE.md`.
 
@@ -65,7 +72,9 @@ The code was written with an AI coding assistant, under the rules in `CLAUDE.md`
 
 | Decision | Gained | Given up |
 |---|---|---|
-| Snapshot instead of live API calls | Repeatable scores, fast answers, errors removed first | Data is fixed until rebuilt. BTS publishes two to three months late in any case, and routes and delays have no public API that we found |
+| Scores from a snapshot, not from live API calls | Repeatable scores and fast answers | Data is fixed until rebuilt. BTS publishes two to three months late in any case |
+| BTS API instead of the T-100 file for passengers and seats | An official total that anyone can check with one request | Our error rule cannot remove bad rows from it, and it counts passengers on cargo flights. The effect is small: the same top 50 |
+| Live FAA status kept apart from the score | Answers about today | It cannot explain lasting congestion, and the feed can change without notice |
 | Fixed tools instead of SQL written by the model | Every figure comes from tested code | Questions outside the tools get "not available", such as the average fare on a route |
 | No document search (RAG) | Exact figures. The questions are numeric | The agent cannot discuss airport master plans or news |
 | Rules instead of a trained model | Every result can be explained. We have no record of past projects to learn from | Weights and thresholds rest on judgment |
@@ -79,9 +88,9 @@ The code was written with an AI coding assistant, under the rules in `CLAUDE.md`
 
 - **Terminals:** no gate or terminal data. The next step for any candidate is its own terminal study.
 - **Runways:** use is an average over 16 hours, without private and military flights. FAA rates date from 2014 to 2019.
-- **Delays:** domestic flights of the larger US airlines only. 51 primary airports have no delay data.
+- **Delays:** domestic flights of the larger US airlines only. 52 primary airports have no delay data.
 - **Unmet demand:** nobody measures people who did not fly. The agent gives signals, such as full routes, and says so.
-- **Period:** October 2025 to September 2026 includes temporary FAA flight cuts in November 2025. The data is not adjusted.
+- **Period:** September 2025 to August 2026 includes temporary FAA flight cuts in November 2025. The data is not adjusted.
 - **Official limits:** we list only the seven we confirmed in official documents. Others may exist.
 
 ## With more time

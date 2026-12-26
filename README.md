@@ -12,6 +12,7 @@ Built as a take-home assignment. It is a screening tool, not investment advice.
 - Compare LA and Santa Ana airport congestion levels.
 - What is the percentage of long haul flights out of Anchorage airport?
 - What is the unmet flight demand in SFO airport and why?
+- Are there delays at SFO right now?
 
 Each answer has a short verdict, a card filled directly from the data, and follow-up buttons. A side panel re-ranks airports with your own weights, shows them on a map, and tests what extra flights would mean. The panel needs no model call.
 
@@ -53,10 +54,10 @@ Without a working model, the page, ranking, map and simulator still work. Only t
 |---|---|
 | `npm test` | Unit and integration tests, with a simulated model |
 | `npm run typecheck` | Strict TypeScript check |
-| `npm run data:check` | 24 checks on the snapshot, and rows to review |
+| `npm run data:check` | 28 checks on the snapshot, and rows to review |
 | `npm run data:build` | Rebuild the snapshot. The first run downloads about 2 GB and takes about an hour |
-| `npm run eval` | Ask the real model the test questions and check the answers. Uses about 200,000 tokens |
-| `npm run survey` | 210 questions checked against separately calculated figures. Uses about 1.8 million tokens and 15 minutes |
+| `npm run eval` | Ask the real model the test questions and check the answers. Uses about 290,000 tokens |
+| `npm run survey` | 210 questions checked against separately calculated figures. Uses about 2.1 million tokens and 20 minutes |
 
 ## Structure
 

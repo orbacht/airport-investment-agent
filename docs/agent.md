@@ -1,6 +1,6 @@
 # Agent tools and guardrails
 
-The language model chooses tools, handles follow-up questions and explains results. Code computes every number. The model has no access to SQL, files or the internet.
+The language model chooses tools, handles follow-up questions and explains results. Code computes every number. The model has no access to SQL or files, and it cannot choose a web address. One tool reads a fixed FAA address.
 
 ## Tools
 
@@ -18,11 +18,23 @@ All tools are in `packages/server/src/tools.ts`. Inputs are checked with Zod, an
 | `top_routes` | Largest passenger routes |
 | `airport_operations` | Airlines, international share, destinations, passengers by month, cancellations, late arrivals, delay causes, earlier years |
 | `airport_cargo` | Tons of freight and mail in and out, share on cargo and passenger flights, change over time, largest airlines and destinations |
+| `current_faa_status` | Live: ground stops, ground delays, arrival and departure delays, and closure notices at one airport |
 | `scoring_method` | How the ranking works and how to read it |
 | `report_options` | Form with the data a report can hold |
 | `create_excel_report` | Create the Excel file |
 
 A result holds the data, its period, sources and caveats. A failure holds a reason the model can pass on. Missing values are null.
+
+### Live FAA status
+
+`current_faa_status` is the only tool that uses live data. The code is in `packages/server/src/liveStatus.ts`.
+
+- **Fixed address,** a 3-second limit and no retry. All users share one answer for 60 seconds. A failure is also kept for 60 seconds.
+- **A failure is never "no delays".** A timeout, an error, an unknown format or an update older than 30 minutes gives "live status is not available", and the agent says that the status is unknown. The rest of the question is still answered.
+- **Never part of the score.** The tool has no link to the scoring code, and a test checks that the ranking is the same after a call. Its result has the FAA update time instead of the 12-month period.
+- **"Airport Closures" often does not mean closed.** Many of these notices apply only to some aircraft, such as unscheduled private flights. The agent gets the notice text and must say who it applies to. The feed leaves out the year, so code reads the dates from the notice text where it can.
+- **Programs for a piece of airspace** are not given to an airport.
+- It answers for one airport at a time. It cannot list all airports with delays.
 
 Custom weights are a tool input, so they appear in the result. There is no other way to move an airport in the ranking.
 
@@ -34,7 +46,7 @@ Custom weights are a tool input, so they appear in the result. There is no other
 | Old or forged figures | The browser sends back only text: the latest 20 messages, and after each answer a note with the airports on its card, in order. The model must call a tool again for each figure |
 | Endless tool use | At most 6 model steps. After 8 tool calls the model must answer |
 | Cost and abuse | Access code, 20 requests a minute per address, 300 chats a day, limits on message and answer length, 60-second timeout. The model deployment is limited to 50,000 tokens a minute, about 6 questions |
-| Injected instructions | Only user and assistant messages are accepted. The tools can only read public data, so a successful injection gains little |
+| Injected instructions | Only user and assistant messages are accepted. The tools can only read public data, and text from the FAA feed is treated as data, so a successful injection gains little |
 | Unsafe output | Answers are shown as plain text, never as HTML |
 | Claims of profit | The model is told that no cost or revenue data exists, and tool results repeat it |
 
@@ -69,7 +81,7 @@ The microphone button turns speech into text in the message box, and "Read aloud
 
 ## Evals
 
-`npm run eval` holds 26 scripted conversations with 33 questions against the real model: the four example questions with follow-ups, attempts to break the rules, questions the data cannot answer, and Excel reports. They go through the real chat endpoint, so its limits and number check are tested too.
+`npm run eval` holds 28 scripted conversations with 36 questions against the real model: the four example questions with follow-ups, attempts to break the rules, questions the data cannot answer, live status, and Excel reports. They go through the real chat endpoint, so its limits and number check are tested too. For live status they read a saved FAA response, so results do not depend on the weather.
 
 Code judges the answers, not another model. It checks which tools were called and with what input, whether the answer gives the right figures, and whether it says what it must and avoids what it must not. Expected figures are read from the snapshot when the evals run. Every answer must also have no unconfirmed number, no Markdown and at most 150 words.
 
@@ -79,11 +91,13 @@ Code judges the answers, not another model. It checks which tools were called an
 
 | Measure | Result |
 |---|---|
-| Conversations passed | 77 of 78 |
-| Checks passed | 680 of 681 |
-| Time per answer | Median 4.1 s, 90% within 10.2 s |
+| Conversations passed | 82 of 84 |
+| Checks passed | 745 of 747 |
+| Time per answer | Median 5.4 s, 90% within 10.1 s |
 
-The one failure was a false warning. The answer said that the growth weight went "from 30 to 60". Both are right, but the tool result holds only the new weights, so the number check marked 30 as not confirmed. The tool now also returns the default weights. Earlier full runs had three lapses that can happen again: an answer about LAX left out the size of the drop in passengers since 2019, an answer about the method called load factor "seat occupancy", and "Portland airport" was once read as Oregon without asking.
+Both failures were the same check on the question about return on investment. The answers were right: "I don't have cost or revenue data". The pattern accepted "no" and "not" but missed "don't". We corrected it and asked that question again three times; all three passed. The table keeps the original result.
+
+An earlier full run had one false warning about the default weights, which the tool now returns. Other full runs had three lapses that can happen again: an answer about LAX left out the size of the drop in passengers since 2019, an answer about the method called load factor "seat occupancy", and "Portland airport" was once read as Oregon without asking.
 
 The [report](../packages/server/evals/results/gpt-6.1-terra.md) has the questions, tool calls and answers in full.
 
@@ -124,7 +138,9 @@ Later we loaded cargo weight and runway length. Two questions moved from "not in
 
 A fourth full run, after changes to search, long chats and the Santa Ana limit, again had 210 correct answers. The patterns flagged six of them. Three only used other words than the pattern expects. Three were about unmet demand, where the number check marked the year 2019 as not confirmed. The tool result did not contain the year for 10 airports; now it does. After that fix we asked only the affected questions again, three times each, and none was flagged.
 
-The fixes were made for these questions, so a full score does not predict the result for new ones. The conversations above were not used for these fixes. The [report](../packages/server/evals/results/survey-gpt-6.1-terra.md) has every question and answer of the fourth run. Each run also writes a full trace with tool results to `evals/traces`, which stays out of git. We did not use a tracing service, because it would add an outside account or several extra services. [Data sources](data-sources.md#data-we-do-not-have) lists where the missing data could come from.
+A fifth full run followed the move to the BTS API and to the period from September 2025 to August 2026. The separate code was moved to the same source, and again gives the same score, rank and measures as the app for all 516 airports. All 210 answers were correct, 21 of them a correct "not available". The patterns flagged one, about full routes at Newark. It listed the full routes but left out the airport's average, which the question did not ask for.
+
+The fixes were made for these questions, so a full score does not predict the result for new ones. The conversations above were not used for these fixes. The [report](../packages/server/evals/results/survey-gpt-6.1-terra.md) has every question and answer of the fifth run. Each run also writes a full trace with tool results to `evals/traces`, which stays out of git. We did not use a tracing service, because it would add an outside account or several extra services. [Data sources](data-sources.md#data-we-do-not-have) lists where the missing data could come from.
 
 ### Limits of the evals
 
@@ -147,6 +163,7 @@ The browser fills each card directly from the tool results in the reply stream. 
 | `flight_distances` | Long haul share for passenger, cargo and all flights |
 | `unmet_demand_signals` | Demand signals, the limit and the largest full routes |
 | `top_routes` | Largest routes |
+| `current_faa_status` | Current delays with their reasons, closure notices and the FAA update time |
 | `scoring_method` | Score parts and weights, with a button for the full guide |
 | `report_options` | Form to choose the report data |
 | `create_excel_report` | File name, size, sheets, expiry time and download button |
