@@ -33,7 +33,7 @@ describe('simulate', () => {
     expect(simulate(sna, extra).verdict).toBe('nearLimit');
     expect(simulate({ ...sna, passengers: 3_000_000 }, extra).verdict).toBe('fits');
     const over = simulate(sna, { ...extra, dailyDepartures: 40 });
-    expect(over.limitUse?.nowPct).toBeCloseTo(90.16, 1);
+    expect(over.limitUse?.nowPct).toBeCloseTo(88, 1);
     expect(over.verdict).toBe('overLimit');
     expect(simulate(airport({ code: 'DCA' }), extra).verdict).toBe('rule');
   });

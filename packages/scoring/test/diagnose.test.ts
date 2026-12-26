@@ -15,7 +15,7 @@ describe('diagnose', () => {
   });
 
   it('puts a legal passenger limit first, only when traffic is close to it', () => {
-    // 5.5 million departing passengers is 11 million in total, or 90% of the SNA limit.
+    // 5.5 million departing passengers is 11 million in total, or 88% of the SNA limit.
     expect(kind({ code: 'SNA', passengers: 5_500_000 })).toBe('regulation/high');
     expect(kind({ code: 'SNA', passengers: 3_000_000 })).toBe('terminal/medium');
   });

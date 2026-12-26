@@ -71,7 +71,7 @@ The thresholds are also judgment calls. We moved each one by 10% and checked the
 
 `packages/scoring/src/limits.ts` lists limits that we read in the official document, with a link to each: SNA, LGB, JFK, LGA, EWR, ORD and DCA. It is not a complete list of US airport rules. A reported night curfew at San Diego is left out because we could not confirm it on the airport's site.
 
-Santa Ana's limit is 12.2 million passengers a year from 2026 through 2030. It is 12.5 million if traffic reached 11.21 million in any year from 2021 to 2025. We use 12.2 million. Current traffic is about 11.0 million, or 90%; with the higher limit it is 88%, and the diagnosis is the same.
+Santa Ana's limit is 12.5 million passengers a year from 2026 through 2030. The agreement sets 12.2 million instead if traffic stayed below 11.21 million in every year from 2021 to 2025, but the airport [reported 11,741,325 passengers in 2023](https://ocair.com/news/2024/01/25/statistics-december-2023). Current traffic is about 11.0 million, or 88%. With the lower limit it would be 90%, and the diagnosis is the same.
 
 ## The example airports
 
