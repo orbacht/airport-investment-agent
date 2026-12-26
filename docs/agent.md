@@ -152,6 +152,7 @@ The browser fills each card directly from the tool results in the reply stream. 
 - Evidence, weights, caveats and sources open on tap.
 - A missing value shows as "Not available".
 - "The third one" means the third airport on the card. The browser adds a note with the card order to the text it sends back, because the answer often leaves some airports out.
+- An answer that the user stops is marked as stopped.
 - "New chat" clears the conversation. A long chat keeps working, but the model sees only the latest 20 messages.
 - In the list of growth since 2019, airports with fewer than 10,000 departing passengers in 2019 are left out. Growth from almost nothing gave figures such as 425,675%.
 - Follow-up buttons come from fixed rules in `packages/web/src/results.ts`, not from the model.

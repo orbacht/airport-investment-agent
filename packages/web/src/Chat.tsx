@@ -44,6 +44,8 @@ export function Chat({ code, onBadCode, panel }: { code: string; onBadCode: () =
   );
   const { messages, sendMessage, setMessages, status, stop, error, clearError } = useChat<AgentMessage>({ transport });
   const [input, setInput] = useState('');
+  /** The last message at the moment the user pressed Stop, for each time. */
+  const [stopped, setStopped] = useState<readonly string[]>([]);
   const [panelOpen, setPanelOpen] = useState(false);
   const openGuide = use(GuideContext);
   const lastQuestion = useRef<HTMLDivElement>(null);
@@ -68,6 +70,12 @@ export function Chat({ code, onBadCode, panel }: { code: string; onBadCode: () =
     speaker.stop();
     clearError();
     setMessages([]);
+    setStopped([]);
+  };
+  const stopAnswer = () => {
+    const last = messages.at(-1);
+    if (last) setStopped((ids) => [...ids, last.id]);
+    void stop();
   };
   const actions: CardActions = { code, busy, onAsk: ask };
   const submit = (e: FormEvent) => {
@@ -105,11 +113,14 @@ export function Chat({ code, onBadCode, panel }: { code: string; onBadCode: () =
         )}
         {messages.map((m, i) =>
           m.role === 'user' ? (
-            <div key={m.id} ref={lastQuestion} className="flex justify-end">
-              <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-accent px-4 py-2.5 text-on-accent">{textOf(m)}</p>
+            <div key={m.id} ref={lastQuestion} className="space-y-3">
+              <div className="flex justify-end">
+                <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-accent px-4 py-2.5 text-on-accent">{textOf(m)}</p>
+              </div>
+              {stopped.includes(m.id) && <Stopped />}
             </div>
           ) : (
-            <Answer key={m.id} message={m} streaming={busy && i === messages.length - 1} latest={i === messages.length - 1} actions={actions}
+            <Answer key={m.id} message={m} streaming={busy && i === messages.length - 1} latest={i === messages.length - 1} stopped={stopped.includes(m.id)} actions={actions}
               speaking={speaker.speaking === m.id} onSpeak={(parts) => speaker.speak(m.id, parts)} onSilence={speaker.stop} />
           ),
         )}
@@ -157,7 +168,7 @@ export function Chat({ code, onBadCode, panel }: { code: string; onBadCode: () =
           </button>
         )}
         {busy ? (
-          <button type="button" onClick={() => void stop()} className={BUTTON}>Stop</button>
+          <button type="button" onClick={stopAnswer} className={BUTTON}>Stop</button>
         ) : (
           <button type="submit" disabled={!input.trim()} className={PRIMARY}>Send</button>
         )}
@@ -172,9 +183,9 @@ export function Chat({ code, onBadCode, panel }: { code: string; onBadCode: () =
   );
 }
 
-function Answer(props: { message: AgentMessage; streaming: boolean; latest: boolean; actions: CardActions;
+function Answer(props: { message: AgentMessage; streaming: boolean; latest: boolean; stopped: boolean; actions: CardActions;
   speaking: boolean; onSpeak: (parts: string[]) => void; onSilence: () => void }) {
-  const { message, streaming, latest, actions, speaking, onSpeak, onSilence } = props;
+  const { message, streaming, latest, stopped, actions, speaking, onSpeak, onSilence } = props;
   const text = textOf(message);
   const cards = cardsOf(message);
   const unverified = unverifiedOf(message);
@@ -185,6 +196,7 @@ function Answer(props: { message: AgentMessage; streaming: boolean; latest: bool
       ) : (
         streaming && <p role="status" className="text-sm text-muted">Looking up the data…</p>
       )}
+      {stopped && <Stopped />}
       {unverified.length > 0 && (
         <p role="note" className="rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">
           Not confirmed by our data: {unverified.join(', ')}
@@ -202,6 +214,8 @@ function Answer(props: { message: AgentMessage; streaming: boolean; latest: bool
     </article>
   );
 }
+
+const Stopped = () => <p role="status" className="text-sm text-muted">You stopped this answer.</p>;
 
 function Choices({ options, onChoose }: { options: string[]; onChoose: (text: string) => void }) {
   if (options.length === 0) return null;
