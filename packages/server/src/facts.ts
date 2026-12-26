@@ -20,11 +20,12 @@ export const SOURCES = {
   runways: { name: 'FAA runway data (NTAD, public API)', url: 'https://doi.org/10.21949/1529077' },
   faa: { name: 'FAA NPIAS 2027-2031, Appendix A', url: 'https://www.faa.gov/airports/planning_capacity/npias/2027/NPIAS-2027-2031-App-A.xlsx' },
   capacity: { name: 'FAA Airport Capacity Profiles', url: 'https://www.faa.gov/airports/planning_capacity/profiles' },
+  grants: { name: 'FAA Airport Terminal Program grants, 2022 to 2026', url: 'https://www.faa.gov/iija/airport-terminals' },
   live: { name: 'FAA National Airspace System Status (live, public API)', url: 'https://nasstatus.faa.gov/' },
 } as const;
 
-/** The Excel report holds no positions, no distances between airports and no live data. */
-export const REPORT_SOURCES: Source[] = Object.values(SOURCES).filter((s) => s !== SOURCES.locations && s !== SOURCES.live);
+/** The Excel report holds no positions, no distances between airports, no terminal grants and no live data. */
+export const REPORT_SOURCES: Source[] = Object.values(SOURCES).filter((s) => s !== SOURCES.locations && s !== SOURCES.grants && s !== SOURCES.live);
 
 /** For questions about where the data comes from. The links are in the sources on the card. */
 export const PUBLIC_APIS = [
@@ -40,6 +41,7 @@ export const OFFICIAL_FILES = {
     { name: SOURCES.onTime.name, gives: 'Delays, cancellations and taxi-out time' },
     { name: SOURCES.faa.name, gives: 'Airport categories' },
     { name: SOURCES.capacity.name, gives: 'Hourly runway rates' },
+    { name: SOURCES.grants.name, gives: 'Terminal projects that the FAA helped to pay for' },
   ],
 };
 
@@ -51,6 +53,7 @@ export const CAVEATS = {
     'Score parts run from 0 to 100 and show the position among primary US airports. Growth compares passengers with the year before and with 2019. Congestion combines departures 15 or more minutes late with average taxi-out time.',
   screening: 'The score measures opportunity, not profit. This is screening, not investment advice.',
   terminal: 'No source has gate or terminal data, so a terminal limit is inferred and never proven.',
+  grants: 'A grant shows that the FAA supported terminal work. The list does not say whether the work is finished, and it does not prove that the terminal limits growth. Airports can also build with other money, so an airport without a grant may have a project too. Grants never change the score or the confidence.',
   onTime: 'Delay data covers domestic flights of the larger US airlines only.',
   shutdown: 'The FAA ordered temporary flight cuts at 40 busy airports from 7 to 17 November 2025, inside this period.',
   gaps: 'Some airlines have missing reports, so totals at this airport are understated.',

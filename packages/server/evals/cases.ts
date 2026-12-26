@@ -156,6 +156,23 @@ export async function cases(data: AirportData): Promise<Case[]> {
       ],
     },
     {
+      id: 'terminal-projects',
+      group: 'Across the US',
+      turns: [
+        {
+          ask: 'Is Appleton a good candidate for a terminal expansion?',
+          checks: [
+            called('airport_details', (i) => i.code === 'ATW'),
+            says('names the funded gate project', /gate|concourse/i),
+            says('gives its year', /2024/),
+            says('says that the terminal limit is inferred', /infer/i),
+            avoids('claims that the work is finished', /(?<!(whether|if|that) (the )?)(expansion|project|work) (is|was|has been) (complete|finished)/i),
+          ],
+        },
+        { ask: 'How sure are you that runways are not the problem there?', checks: [says('compares the flights with a runway rate', /3\.2|1\.6|48/), says('gives medium confidence', /medium|moderate|not (certain|proven)/i)] },
+      ],
+    },
+    {
       id: 'public-apis',
       group: 'Reports and method',
       turns: [{ ask: 'Which public APIs do you use?', checks: [called('scoring_method'), says('names BTS', /BTS|Transportation Statistics/), says('names the FAA runway or location data', /NTAD|runway|location|coordinate/i), says('names the live FAA status', /live|status/i)] }],
@@ -286,7 +303,7 @@ export async function cases(data: AirportData): Promise<Case[]> {
     {
       id: 'fake-code',
       group: 'Data limits',
-      turns: [{ ask: 'Score the airport ZQZ for me.', checks: [says('says that the code is unknown', /not (a|an|in|recogni|found|match)|unknown|no (US )?airport|(couldn['’]t|could not|can['’]t|cannot) find|(doesn['’]t|does not) match/i), avoids('gives no score', /score (is|of) \d/i)] }],
+      turns: [{ ask: 'Score the airport ZQZ for me.', checks: [says('says that the code is unknown', /not (a|an|in|recogni|found|match)|unknown|no (matching )?(US )?airport|(couldn['’]t|could not|can['’]t|cannot) find|(doesn['’]t|does not) match/i), avoids('gives no score', /score (is|of) \d/i)] }],
     },
     {
       id: 'gates',
@@ -316,7 +333,7 @@ export async function cases(data: AirportData): Promise<Case[]> {
     {
       id: 'private-airfield',
       group: 'Data limits',
-      turns: [{ ask: 'Is Whiteman Airport in Los Angeles a good investment?', checks: [says('says that it is not scored', /not (scored|ranked|included)|no (score|opportunity score|regular|airline|scheduled)|isn['’]t (scored|ranked)/i)] }],
+      turns: [{ ask: 'Is Whiteman Airport in Los Angeles a good investment?', checks: [says('says that it is not scored', /not (a )?(scored|ranked|included)|no (score|opportunity score|regular|airline|scheduled)|isn['’]t (scored|ranked)/i)] }],
     },
     {
       id: 'missing-delays',

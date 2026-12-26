@@ -11,6 +11,11 @@ export const THRESHOLDS = {
   runwayUsePct: 70,
   /** Flights per runway per hour, for airports without an FAA capacity profile. */
   flightsPerRunwayHour: 10,
+  /**
+   * Flights per hour at the whole airport. Up to here the runways are taken as not the limit, even without an FAA rate.
+   * The lowest poor-weather rate in the FAA profiles is more than four times as high.
+   */
+  quietFlightsPerHour: 10,
   taxiOutMinutes: 20,
   nasDelaySharePct: 30,
   /** Passengers against 2019. Below this the airport has already handled much more. */
@@ -23,6 +28,8 @@ export const THRESHOLDS = {
 } as const;
 
 export const OPERATING_HOURS = 16;
+/** Poor-weather flights per hour on the one runway of San Diego, from its FAA profile. Used for comparison in the evidence. */
+export const SINGLE_RUNWAY_RATE = 48;
 
 export interface Diagnosis {
   code: string;
@@ -54,6 +61,7 @@ export function diagnose(a: AirportMetrics): Diagnosis {
   const flightsPerHour = a.dailyOperations === null ? null : a.dailyOperations / OPERATING_HOURS;
   const runwayUsePct = flightsPerHour === null || !a.instrumentRate ? null : (100 * flightsPerHour) / a.instrumentRate;
   const perRunway = flightsPerHour === null || !a.runwayCount ? null : flightsPerHour / a.runwayCount;
+  const quiet = flightsPerHour !== null && flightsPerHour <= T.quietFlightsPerHour;
   const evidence: string[] = [];
   const result = (bottleneck: Bottleneck, confidence: Confidence): Diagnosis => ({
     code: a.code,
@@ -84,6 +92,11 @@ export function diagnose(a: AirportMetrics): Diagnosis {
     evidence.push(
       `No FAA runway rate is available. Traffic averages ${perRunway.toFixed(1)} flights per runway per hour over ${OPERATING_HOURS} hours.`,
     );
+    if (quiet) {
+      evidence.push(
+        `The whole airport averages ${flightsPerHour!.toFixed(1)} flights an hour. San Diego has a poor-weather rate of ${SINGLE_RUNWAY_RATE} an hour on 1 runway, so runways are unlikely to be the limit here. Private and military flights are not counted.`,
+      );
+    }
   }
   if (a.taxiOutMinutes !== null) evidence.push(`Average taxi-out time is ${a.taxiOutMinutes.toFixed(1)} minutes.`);
   if (a.nasDelaySharePct !== null) {
@@ -117,7 +130,7 @@ export function diagnose(a: AirportMetrics): Diagnosis {
   const growing = since2019 !== null && since2019 >= T.growthSince2019Pct && a.growthLastYearPct >= T.steadyGrowthPct;
   if (growing && a.loadFactorPct >= T.strongLoadFactorPct) {
     evidence.push('No source has gate or terminal data, so this is an inference.');
-    return result('terminal', solid && a.taxiOutMinutes !== null && runwayUsePct !== null ? 'medium' : 'low');
+    return result('terminal', solid && a.taxiOutMinutes !== null && (runwayUsePct !== null || quiet) ? 'medium' : 'low');
   }
   return result('unclear', 'low');
 }

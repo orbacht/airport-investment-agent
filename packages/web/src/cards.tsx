@@ -176,6 +176,7 @@ function Ranking({ result }: { result: Result<'rank_airports'> }) {
                 <LimitTag limit={a.limitedBy} />
                 <span>{count(a.departingPassengers)} passengers</span>
                 <span>Data confidence: {a.dataConfidence}</span>
+                {a.terminalGrants && <span>FAA terminal grants since 2022: {dollars(a.terminalGrants.totalUsdMillions)}</span>}
               </div>
             </div>
           </li>
@@ -262,6 +263,7 @@ function Bottleneck({ result }: { result: Result<'airport_details'> }) {
         </>
       }>
       <LimitSummary limit={a.limitedBy} meaning={a.limitMeaning} confidence={a.limitConfidence} />
+      {a.terminalGrants.count > 0 && <Grants grants={a.terminalGrants} />}
       <p className="mt-4 mb-2 text-sm text-muted">
         Opportunity score <strong className="text-ink">{a.score === null ? NA : a.score.toFixed(1)}</strong>
         {a.nationalRank !== null && `, rank ${a.nationalRank} of ${a.airportsRanked}`}
@@ -521,6 +523,19 @@ function LimitSummary({ limit, meaning, confidence }: { limit: Limit; meaning: s
       <p>{meaning}</p>
       <p className="mt-1 text-sm text-muted">Confidence in this limit: {confidence}</p>
     </div>
+  );
+}
+
+const dollars = (millions: number | null) => (millions === null ? NA : `$${millions.toFixed(1)} million`);
+
+function Grants({ grants }: { grants: Result<'airport_details'>['data']['terminalGrants'] }) {
+  return (
+    <details className="mt-3 text-sm">
+      <summary className="cursor-pointer font-medium">Terminal projects with an FAA grant: {grants.count}, {dollars(grants.totalUsdMillions)} since 2022</summary>
+      <ul className="mt-2 list-disc space-y-1 pl-5">
+        {grants.projects.map((g) => <li key={`${g.year} ${g.project}`}><strong>{g.year}, {dollars(g.usdMillions)}:</strong> {g.project}</li>)}
+      </ul>
+    </details>
   );
 }
 

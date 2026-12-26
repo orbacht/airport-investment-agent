@@ -1,5 +1,6 @@
 import { DuckDBInstance, type DuckDBConnection } from '@duckdb/node-api';
 import { type ComponentScores, scoreComponents } from '@airport-agent/scoring';
+import { grantsByAirport, type TerminalGrant } from './grants.ts';
 import { loadMetrics, POUNDS_PER_TON, PRIOR_WINDOW, WINDOW } from '@airport-agent/scoring/metrics';
 
 export interface Airport {
@@ -138,6 +139,8 @@ export class AirportData {
   readonly info: SnapshotInfo;
   /** Airports with too few flights with delay data are absent. */
   readonly delayChanges: ReadonlyMap<string, DelayChange>;
+  /** Airports without an FAA terminal grant from 2022 to 2026 are absent. */
+  readonly terminalGrants: ReadonlyMap<string, TerminalGrant[]>;
   readonly #db: DuckDBConnection;
   readonly #airports: ReadonlyMap<string, Airport>;
   readonly #aliases: ReadonlyMap<string, string>;
@@ -156,6 +159,7 @@ export class AirportData {
     this.#airports = airports;
     this.#aliases = aliases;
     this.delayChanges = delayChanges;
+    this.terminalGrants = grantsByAirport(airports.values(), (code) => this.byCode(code));
   }
 
   static async open(file: string): Promise<AirportData> {

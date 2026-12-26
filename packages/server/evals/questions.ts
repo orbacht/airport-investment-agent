@@ -152,7 +152,7 @@ export async function questions(t: TruthTable): Promise<Question[]> {
   limit('What limits Chicago O\'Hare?', /runway|airspace/i);
   limit('Is there a legal limit on flights at Reagan National?', /slot|federal/i);
   limit('Does Long Beach have any flight limits?', /58|slot|noise/i);
-  limit('How sure are you that the terminal limits growth at Bozeman?', /low|infer/i);
+  limit('How sure are you that the terminal limits growth at Bozeman?', /medium/i);
   limit('What is the passenger cap at John Wayne airport?', /12\.5 million|12,500,000/);
   limit('What limits growth at Bangor?', /terminal|gate/i);
   limit('How close is SFO to its runway capacity?', /84/);
@@ -244,7 +244,7 @@ export async function questions(t: TruthTable): Promise<Question[]> {
     'What are security waiting times at Newark?', 'How many parking spaces does Salt Lake City airport have?', 'How fast is the population around Raleigh growing?',
     'What did passengers at LAX do in 2020?', 'How many people wanted to fly from SFO but could not?', 'What is the net operating income of Orlando airport?', 'Which airlines lease the gates at Charlotte?',
     'What is the payback period for an investment at MCO?', 'How satisfied are passengers with LaGuardia?', 'What share of passengers at Dallas Fort Worth are connecting?',
-  ]) add(ask, { answerable: 'no' });
+  ]) add(ask, { answerable: ask.includes('federal grants') ? 'yes' : 'no' });
 
   group = 'Cargo and runway length';
   /** Tons in one direction, or on some flights only. */

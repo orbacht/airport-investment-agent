@@ -135,6 +135,12 @@ export function createApp(options: AppOptions): Server {
         const answer = steps.map((s) => s.text).join('\n');
         const unverified = unverifiedNumbers(answer, steps.flatMap((s) => s.toolResults.map((t) => t.output)), userText);
         writer.write({ type: 'data-check', data: { unverifiedNumbers: unverified } });
+        if (!answer.trim() && !failed) {
+          // Rare: the model calls tools and then ends without a word. Say so, instead of leaving the user with silence.
+          // After an error the stream has already told the user what to do.
+          log({ event: 'empty_answer', finishReason });
+          writer.write({ type: 'error', errorText: streamError(new Error('empty answer')) });
+        }
         writer.write({ type: 'finish' });
         log({
           event: 'chat',

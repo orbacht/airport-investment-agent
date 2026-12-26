@@ -12,7 +12,7 @@ All tools are in `packages/server/src/tools.ts`. Inputs are checked with Zod, an
 | `rank_airports` | Rank by score, with filters for region, states, size and growth limit, and optional weights |
 | `sort_airports` | List airports by one measured value, such as size, growth, seats filled, late departures, taxi-out time, cargo weight or longest runway |
 | `compare_airports` | 2 to 5 airports side by side |
-| `airport_details` | Score, measured values, growth limit with evidence, length of each runway, passengers by year, nearby relievers |
+| `airport_details` | Score, measured values, growth limit with evidence, terminal projects with an FAA grant, length of each runway, passengers by year, nearby relievers |
 | `flight_distances` | Share of departures over each distance, for passenger, cargo and all flights |
 | `unmet_demand_signals` | How full flights are, by route and month, passengers against last year and 2019, and what limits growth |
 | `top_routes` | Largest passenger or cargo routes with their distance, also only those longer than a chosen distance |
@@ -39,6 +39,10 @@ A result holds the data, its period, sources and caveats. A failure holds a reas
 ### Recent changes in delays
 
 For each of the 190 airports with at least 1,000 flights with delay data in both periods, code compares late departures from March to August 2026 with the same months of 2025. A change of 5 points or more is marked as unusual on the card and in the answer. The data does not show the cause, and the agent must say so. `packages/server/src/events.ts` adds events confirmed at the FAA. It has one entry, the 2026 runway works at San Francisco, so a missing entry does not mean that nothing happened.
+
+### Terminal grants
+
+`airport_details` lists the FAA terminal grants of an airport since 2022. Rankings show the total and the largest project where the terminal is the likely limit, and comparisons show it for every airport. The agent names a project for more space or gates and says that the need may already be partly met. It must not say that the work is finished.
 
 Custom weights are a tool input, so they appear in the result. There is no other way to move an airport in the ranking.
 
@@ -85,7 +89,7 @@ The microphone button turns speech into text in the message box, and "Read aloud
 
 ## Evals
 
-`npm run eval` holds 32 scripted conversations with 42 questions against the real model: the four example questions with follow-ups, attempts to break the rules, questions the data cannot answer, live status, regions and airports across the US, and Excel reports. They go through the real chat endpoint, so its limits and number check are tested too. For live status they read a saved FAA response, so results do not depend on the weather.
+`npm run eval` holds 33 scripted conversations with 44 questions against the real model: the four example questions with follow-ups, attempts to break the rules, questions the data cannot answer, live status, regions and airports across the US, and Excel reports. They go through the real chat endpoint, so its limits and number check are tested too. For live status they read a saved FAA response, so results do not depend on the weather.
 
 Code judges the answers, not another model. It checks which tools were called and with what input, whether the answer gives the right figures, and whether it says what it must and avoids what it must not. Expected figures are read from the snapshot when the evals run. Every answer must also have no unconfirmed number, no Markdown and at most 150 words.
 
@@ -95,11 +99,11 @@ Code judges the answers, not another model. It checks which tools were called an
 
 | Measure | Result |
 |---|---|
-| Conversations passed | 94 of 96 |
-| Checks passed | 868 of 870 |
-| Time per answer | median 6.6 s, 90% within 12.2 s |
+| Conversations passed | 95 of 99 |
+| Checks passed | 909 of 915 |
+| Time per answer | median 7.5 s, 90% within 13.7 s |
 
-Both failures were right answers in other words than the check expected: "no opportunity score" for a private airfield, and "passenger volume" for the size part of the score. We widened both patterns. We also changed one instruction, so that the agent names the FAA event at San Francisco as a likely reason for its delays. Then we asked five conversations, including these two, three times again; all 15 passed. The table keeps the original result.
+Three failures were right answers in other words than the check expected, and we widened those checks. In the fourth, the model called its tools and then ended without any text, so the user saw cards and no answer. We do not know why the model did this. The app now shows a clear message when it happens. We then asked these three conversations three times again, and all 9 passed. The table keeps the original result.
 
 An earlier full run had one false warning about the default weights, which the tool now returns. Other full runs had three lapses that can happen again: an answer about LAX left out the size of the drop in passengers since 2019, an answer about the method called load factor "seat occupancy", and "Portland airport" was once read as Oregon without asking.
 
@@ -115,11 +119,12 @@ We ran the evals, read the answers, fixed what was wrong and ran them again.
 - It could not name the largest airport, although the ranking tool can find it. The tool description now says how.
 - When the model's token limit was reached, users saw a vague error. They are now asked to wait a minute.
 - It once created an Excel file without asking which data to include. The instructions are now explicit, and it asked first in all 9 later runs.
+- The number check marked correct FAA grant amounts as unconfirmed, because the tool gives them in millions. It now reads such values.
 - Several checks rejected correct answers because of their wording. We widened those checks, so the pass rate is partly fitted to these questions.
 
 ### Survey of 200 questions
 
-`npm run survey` asks different single questions, first 200 and now 210, and compares the answers with figures calculated from the raw data by separate code (`evals/truth.ts`), which does not use the agent's tools or the scoring package. That code also gives the same score, rank and measures as the app for all 516 airports. We then read all answers from each full run, because a pattern cannot judge a sentence.
+`npm run survey` asks different single questions, first 200 and now 210, and compares the answers with figures calculated from the raw data by separate code (`evals/truth.ts`), which does not use the agent's tools or the scoring package. That code also gives the same score, rank and measures as the app for all 516 airports. We read all answers from the first six full runs, because a pattern cannot judge a sentence.
 
 | Result | First run | After the fixes |
 |---|---|---|
@@ -146,7 +151,9 @@ A fifth full run followed the move to the BTS API and to the period from Septemb
 
 A sixth full run followed the comparison of delays with the year before, the new regions and the distances of routes. All 210 answers were again correct. The patterns flagged three: one answer gave the airport's name instead of its code, one listed the full routes at Newark without the airport's average, and one used other words for "not scored".
 
-The fixes were made for these questions, so a full score does not predict the result for new ones. The conversations above were not used for these fixes. The [report](../packages/server/evals/results/survey-gpt-6.1-terra.md) has every question and answer of the sixth run. Each run also writes a full trace with tool results to `evals/traces`, which stays out of git. We did not use a tracing service, because it would add an outside account or several extra services. [Data sources](data-sources.md#data-we-do-not-have) lists where the missing data could come from.
+A seventh full run followed the runway check and the terminal grants. This time we read the 59 answers about terminals, grants or growth limits and all flagged answers, not all 210. We found no wrong figure in them, and none said that a project was finished. Four questions got no answer, because the run reached the app's limit of 300 chats a day. We asked these again, and also the question about grants at Boise, where correct amounts had been marked as unconfirmed. The report shows the new answers for these five. Two flags remain, both on correct answers: one gives an airport's name instead of its code, and one leaves out the average at Newark.
+
+The fixes were made for these questions, so a full score does not predict the result for new ones. The conversations above were not used for these fixes. The [report](../packages/server/evals/results/survey-gpt-6.1-terra.md) has every question and answer of the seventh run. Each run also writes a full trace with tool results to `evals/traces`, which stays out of git. We did not use a tracing service, because it would add an outside account or several extra services. [Data sources](data-sources.md#data-we-do-not-have) lists where the missing data could come from.
 
 ### Limits of the evals
 

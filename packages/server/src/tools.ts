@@ -164,11 +164,11 @@ export function createTools(data: AirportData, reports = new ReportStore(), live
             airportsMatching: matching.length,
             airports: matching.slice(0, limit).map((a, i) => {
               const s = stability.get(a.metrics.code);
-              return { rankInSelection: i + 1, ...summary(a), rankRangeIfWeightsShift: s ? { best: s.bestRank, worst: s.worstRank } : null };
+              return { rankInSelection: i + 1, ...summary(a), terminalGrants: diagnose(a.metrics).bottleneck === 'terminal' ? largestGrant(data, a.metrics.code) : null, rankRangeIfWeightsShift: s ? { best: s.bestRank, worst: s.worstRank } : null };
             }),
           },
-          [SOURCES.traffic, SOURCES.routes, SOURCES.onTime, SOURCES.capacity],
-          [CAVEATS.method, CAVEATS.screening, CAVEATS.terminal, CAVEATS.onTime, CAVEATS.shutdown, ...unusualList(data, matching.slice(0, limit).map((a) => a.metrics.code))],
+          [SOURCES.traffic, SOURCES.routes, SOURCES.onTime, SOURCES.capacity, SOURCES.grants],
+          [CAVEATS.method, CAVEATS.screening, CAVEATS.terminal, CAVEATS.grants, CAVEATS.onTime, CAVEATS.shutdown, ...unusualList(data, matching.slice(0, limit).map((a) => a.metrics.code))],
         );
       },
     }),
@@ -219,12 +219,12 @@ export function createTools(data: AirportData, reports = new ReportStore(), live
           if (!result.ok) return result;
           found.push(result.score);
         }
-        const caveats: string[] = [CAVEATS.method, CAVEATS.onTime, CAVEATS.shutdown, CAVEATS.terminal, CAVEATS.runwayLength];
+        const caveats: string[] = [CAVEATS.method, CAVEATS.onTime, CAVEATS.shutdown, CAVEATS.terminal, CAVEATS.grants, CAVEATS.runwayLength];
         if (found.some((s) => s.metrics.missingReportsPct > 2)) caveats.push(CAVEATS.gaps);
         caveats.push(...changeCaveats(data, found.map((s) => s.metrics.code)));
         return done(
-          { weights, ...replacedWeights(weights), airports: found.map((s) => ({ ...details(s, applyWeights(s, weights).score), delayChange: delayChange(data, s.metrics.code), events: events(s.metrics.code) })) },
-          [SOURCES.traffic, SOURCES.routes, SOURCES.onTime, SOURCES.capacity, SOURCES.runways],
+          { weights, ...replacedWeights(weights), airports: found.map((s) => ({ ...details(s, applyWeights(s, weights).score), delayChange: delayChange(data, s.metrics.code), events: events(s.metrics.code), terminalGrants: largestGrant(data, s.metrics.code) })) },
+          [SOURCES.traffic, SOURCES.routes, SOURCES.onTime, SOURCES.capacity, SOURCES.runways, SOURCES.grants],
           caveats,
         );
       },
@@ -232,7 +232,7 @@ export function createTools(data: AirportData, reports = new ReportStore(), live
 
     airport_details: tool({
       description:
-        'Full picture of one US airport: score, measured values, what limits growth with evidence, legal limits, length of each runway, passengers by year and nearby reliever airports.',
+        'Full picture of one US airport: score, measured values, what limits growth with evidence, legal limits, terminal projects with an FAA grant, length of each runway, passengers by year and nearby reliever airports.',
       inputSchema: z.object({ code: Code }),
       execute: async ({ code }) => {
         const result = scoredAirport(code);
@@ -241,7 +241,7 @@ export function createTools(data: AirportData, reports = new ReportStore(), live
         const ranking = rankAirports(data.scored);
         const ranked = ranking.find((a) => a.metrics.code === airport.code);
         const stability = rankStability(data.scored).find((s) => s.code === airport.code);
-        const caveats: string[] = [CAVEATS.method, CAVEATS.screening, CAVEATS.terminal, CAVEATS.onTime, CAVEATS.segments, CAVEATS.shutdown, CAVEATS.runwayLength];
+        const caveats: string[] = [CAVEATS.method, CAVEATS.screening, CAVEATS.terminal, CAVEATS.grants, CAVEATS.onTime, CAVEATS.segments, CAVEATS.shutdown, CAVEATS.runwayLength];
         if (score.metrics.missingReportsPct > 2) caveats.push(CAVEATS.gaps);
         caveats.push(...changeCaveats(data, [airport.code]));
         return done(
@@ -249,6 +249,7 @@ export function createTools(data: AirportData, reports = new ReportStore(), live
             ...details(score, ranked?.score ?? null),
             delayChange: delayChange(data, airport.code),
             events: events(airport.code),
+            terminalGrants: terminalGrants(data, airport.code),
             weights: DEFAULT_WEIGHTS,
             nationalRank: ranked?.rank ?? null,
             airportsRanked: ranking.length,
@@ -258,7 +259,7 @@ export function createTools(data: AirportData, reports = new ReportStore(), live
             yearsNotInTheData: [2020, 2021],
             nearbyRelievers: data.relievers(airport, 40).slice(0, 5).map((r) => ({ code: r.code, name: r.name, miles: round(r.miles, 0) })),
           },
-          [SOURCES.traffic, SOURCES.routes, SOURCES.onTime, SOURCES.faa, SOURCES.capacity, SOURCES.runways, SOURCES.locations],
+          [SOURCES.traffic, SOURCES.routes, SOURCES.onTime, SOURCES.faa, SOURCES.capacity, SOURCES.grants, SOURCES.runways, SOURCES.locations],
           caveats,
         );
       },
@@ -568,6 +569,23 @@ export function createTools(data: AirportData, reports = new ReportStore(), live
 }
 
 export type AgentTools = ReturnType<typeof createTools>;
+
+/** All FAA terminal grants of one airport. The list of projects is in the words of the FAA. */
+function terminalGrants(data: AirportData, code: string) {
+  const list = data.terminalGrants.get(code) ?? [];
+  return {
+    count: list.length,
+    totalUsdMillions: round(sum(list.map((g) => g.amountUsd)) / 1e6),
+    projects: list.map((g) => ({ year: g.year, usdMillions: round(g.amountUsd / 1e6), project: g.project })),
+  };
+}
+
+/** Only the largest project, for lists of several airports. */
+function largestGrant(data: AirportData, code: string) {
+  const { count, totalUsdMillions, projects } = terminalGrants(data, code);
+  const [largest] = [...projects].sort((a, b) => (b.usdMillions ?? 0) - (a.usdMillions ?? 0));
+  return largest ? { count, totalUsdMillions, largest } : null;
+}
 
 /** The same comparison for every airport. Null when there are too few flights with delay data. */
 function delayChange(data: AirportData, code: string) {

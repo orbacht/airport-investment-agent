@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { SINGLE_RUNWAY_RATE, THRESHOLDS } from '@airport-agent/scoring';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AirportData } from '../src/airports.ts';
 import { unverifiedNumbers } from '../src/numbers.ts';
@@ -278,4 +279,34 @@ it('names every public API and says when it is called', async () => {
   const { publicApis } = (await run('scoring_method', {})).data;
   expect(publicApis).toHaveLength(4);
   expect(publicApis.filter((a: { called: string }) => a.called.startsWith('Live'))).toHaveLength(1);
+});
+
+describe('terminal grants', () => {
+  it('gives the projects of one airport in the words of the FAA', async () => {
+    const r = await run('airport_details', { code: 'ATW' });
+    expect(r.data.terminalGrants.projects.map((g: { year: number }) => g.year)).toEqual([2026, 2024]);
+    expect(r.data.terminalGrants.projects[1].project).toContain('gate concourse expansion');
+    expect(r.sources.map((s: { url: string }) => s.url)).toContain('https://www.faa.gov/iija/airport-terminals');
+    expect(r.caveats.join(' ')).toContain('does not say whether the work is finished');
+  });
+
+  it('uses FAA codes, and only when the state matches', () => {
+    // The lists use PBI for the airport that the data calls DJT.
+    expect(data.terminalGrants.get('DJT')?.length).toBe(3);
+    for (const s of data.scored) {
+      for (const g of data.terminalGrants.get(s.metrics.code) ?? []) expect(g.amountUsd).toBeGreaterThan(0);
+    }
+  });
+
+  it('shows them in a ranking only where the terminal is the likely limit', async () => {
+    const { airports } = (await run('rank_airports', { limit: 15 })).data;
+    expect(airports.find((a: { code: string }) => a.code === 'ATW').terminalGrants.count).toBe(2);
+    expect(airports.find((a: { code: string }) => a.code === 'SFO').terminalGrants).toBeNull();
+  });
+});
+
+it('compares quiet airports with the real single-runway rate and the lowest rate in the FAA profiles', () => {
+  const rates = data.scored.flatMap((s) => s.metrics.instrumentRate ?? []);
+  expect(data.score('SAN')?.metrics).toMatchObject({ runwayCount: 1, instrumentRate: SINGLE_RUNWAY_RATE });
+  expect(Math.min(...rates)).toBeGreaterThan(4 * THRESHOLDS.quietFlightsPerHour);
 });

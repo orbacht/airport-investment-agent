@@ -26,6 +26,7 @@ The result is one read-only DuckDB file, `data/snapshot.duckdb` (32.8 MB). Raw f
 | [FAA passenger boardings](https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger) | Excel | Calendar year 2025 | Boardings |
 | [OurAirports](https://davidmegginson.github.io/ourairports-data/airports.csv) | CSV | Downloaded 25 December 2026 | Names, code matching, coordinates of foreign airports |
 | [FAA Airport Capacity Profiles](https://www.faa.gov/airports/planning_capacity/profiles) | PDF, copied by hand | Published 2014 to 2019 | Hourly runway rates at 34 airports |
+| [FAA Airport Terminal Program](https://www.faa.gov/iija/airport-terminals) | PDF, one list per year | Fiscal years 2022 to 2026 | 567 terminal grants, shown as context and never scored. Kept in `packages/server/src/terminalGrants.json`, not in the snapshot |
 | [US Census Bureau state outlines](https://tigerweb.geo.census.gov/arcgis/rest/services/Generalized_ACS2025/State_County/MapServer/8) | Public API | Generalized 5M layer, 2025 | Map background only. Bundled in `packages/web/src/panel/states.json`, simplified to 0.02 degrees |
 
 The `sources` table in the snapshot holds the links, retrieval times and limits, so the agent can cite them.
@@ -46,6 +47,7 @@ We use a public API wherever a suitable one exists, and a file only where none d
 | Delays and taxi-out time per airport and month | None found. `neuq-kfdt` holds only yearly summary statistics | On-Time file |
 | FAA category, hub size and boardings | None found. NTAD has only older versions | FAA Excel files |
 | Hourly runway rates | None found | FAA PDF files |
+| Terminal grants | None found | FAA PDF files |
 | Airport names with IATA codes, and foreign airports | No official API with all three was found | OurAirports file |
 
 **Why a snapshot.** The BTS and NTAD APIs are called when the snapshot is built, not while the agent answers. BTS publishes two to three months late, so a live call would not be fresher, and in our tests its API needed 8 to 29 seconds and sometimes answered with an error. A snapshot also makes scores repeatable.
@@ -178,3 +180,17 @@ The [survey of 200 questions](agent.md#survey-of-200-questions) had 23 questions
 | Terminal size, construction cost, project status, parking, gate leases, satisfaction | No search made | | Unknown |
 
 Unmet demand and payback cannot be downloaded. The first is not observed by any source. The second needs a project cost.
+
+## Terminal grants
+
+`packages/data/src/terminalGrants.ts` reads the five FAA lists of selected projects, after `pdftotext -raw` has turned them into text. It stops with an error when a row cannot be read. Checks on 26 December 2026:
+
+| List | Grants | Total |
+|---|---|---|
+| [2022, revised](https://www.faa.gov/sites/faa.gov/files/2025-02/FY2022_ATP_Selections_rev_2-14-2025.pdf) | 85 | $968.6 million |
+| [2023, revised](https://www.faa.gov/sites/faa.gov/files/2025-02/FY2023_ATP_Selections_rev_2-14-2025.pdf) | 104 | $967.4 million |
+| [2024](https://www.faa.gov/sites/faa.gov/files/2024-02/FY2024_ATP_Approved_Selections_rev.pdf) | 118 | $970.0 million |
+| [2025](https://www.faa.gov/sites/faa.gov/files/2024-10/FY25_ATP_Selections_0.pdf) | 128 | $970.0 million |
+| [2026](https://www.faa.gov/sites/faa.gov/files/2026-05/FY2026_ATP_Selections_5-18-2026b.pdf) | 132 | $960.0 million |
+
+The lists use FAA codes. Some of these belong to another airport in the BTS data, so a grant is matched only when the state is the same too. This matches 565 of the 567 grants. The other two are in Palau, outside the US. The lists do not say whether the work is finished.

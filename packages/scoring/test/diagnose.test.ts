@@ -48,3 +48,19 @@ describe('diagnose', () => {
     expect(kind({ passengers: null, loadFactorPct: null, growthLastYearPct: null })).toBe('unclear/low');
   });
 });
+
+describe('runways without an FAA rate', () => {
+  const none = { instrumentRate: null, capacityProfileYear: null };
+
+  it('rules them out at a quiet airport, and says why', () => {
+    expect(kind({ ...none, dailyOperations: 10 * 16 })).toBe('terminal/medium');
+    expect(kind({ ...none, dailyOperations: 11 * 16 })).toBe('terminal/low');
+    expect(diagnose(airport({ ...none, dailyOperations: 48 })).evidence.join(' ')).toContain('averages 3.0 flights an hour');
+  });
+
+  it('keeps low confidence for very small airports and without delay data', () => {
+    expect(kind({ ...none, dailyOperations: 48, hubSize: 'nonhub' })).toBe('terminal/low');
+    expect(kind({ ...none, dailyOperations: 48, taxiOutMinutes: null })).toBe('terminal/low');
+    expect(kind({ ...none, dailyOperations: null })).toBe('terminal/low');
+  });
+});

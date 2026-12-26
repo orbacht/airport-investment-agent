@@ -51,7 +51,14 @@ Rules run in this order, and the first match wins.
 
 Without an FAA runway rate, a runway result needs 10 or more flights per runway per hour and both delay signals, and has low confidence.
 
-**"Terminal" is reached by elimination.** No source has gate or terminal data, so it never has high confidence. It has low confidence where there is no FAA runway rate, which is most airports.
+**"Terminal" is reached by elimination.** No source has gate or terminal data, so it never has high confidence. It has medium confidence only when all of these are true:
+
+- The airport is at least a small hub with complete airline reports and taxi-out data.
+- Runways are ruled out, in one of two ways. Either the FAA publishes a runway rate, or the whole airport averages 10 flights an hour or fewer.
+
+The second way matters because the FAA rates cover only 34 airports. The lowest poor-weather rate among them is 44 flights an hour, and San Diego has 48 with one runway. An airport with 10 or fewer is far below that. The 10 is a judgment call. Private and military flights are not counted, and an average hides peak hours. Of the 106 airports with this result, 52 have medium confidence and 54 have low confidence.
+
+**Terminal grants are shown, not scored.** The FAA Airport Terminal Program paid for terminal projects from 2022 to 2026. The agent shows these projects in the words of the FAA, for example a 4-gate concourse expansion at Appleton in 2024. Of the 106 airports, 86 have at least one grant. A grant can mean that the terminal is a real limit, or that the need is already partly met, so it never changes the score, the diagnosis or the confidence.
 
 Runway use is an estimate: average daily takeoffs and landings, spread over 16 hours, divided by the highest poor-weather rate in the FAA profile. It leaves out private and military flights and hides peak hours, so real use is higher. The profiles date from 2014 to 2019.
 
@@ -88,7 +95,7 @@ Santa Ana's limit is 12.2 or 12.5 million passengers a year from 2026 through 20
 | SNA | 65.9 | 87 | 70 to 111 | Regulation | High |
 | ANC | 50.4 | 214 | 181 to 245 | Unclear | Low |
 
-In New England, the highest scores with a likely terminal limit are Bangor (77.8), New Haven (71.5), Portsmouth (68.6) and Portland, Maine (66.4), all with low confidence in the limit. Boston scores 73.7 but is limited by its runways.
+In New England, the highest scores with a likely terminal limit are Bangor (77.8), New Haven (71.5), Portsmouth (68.6) and Portland, Maine (66.4). Confidence in the limit is medium at Portland and low at the others. Boston scores 73.7 but is limited by its runways.
 
 ## What-if simulator
 

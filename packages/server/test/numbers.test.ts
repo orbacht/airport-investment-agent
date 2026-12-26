@@ -38,3 +38,9 @@ describe('unverifiedNumbers', () => {
 it('accepts the length of the period, which every tool result holds', () => {
   expect(unverifiedNumbers('Passengers grew in the latest 12 months.', [{ ok: true, monthsInPeriod: 12 }], '')).toEqual([]);
 });
+
+it('reads values that a tool gives in millions', () => {
+  const grants = [{ totalUsdMillions: 19.8, projects: [{ usdMillions: 6 }] }];
+  expect(unverifiedNumbers('Grants of $19.8 million, including $6 million.', grants, '')).toEqual([]);
+  expect(unverifiedNumbers('A grant of $7 million.', grants, '')).toEqual(['7 million']);
+});

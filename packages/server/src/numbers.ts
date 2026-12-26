@@ -52,6 +52,10 @@ function collect(value: unknown, known: Set<number>): void {
     known.add(value.length);
     for (const v of value) collect(v, known);
   } else if (value && typeof value === 'object') {
-    for (const v of Object.values(value)) collect(v, known);
+    for (const [key, v] of Object.entries(value)) {
+      collect(v, known);
+      // usdMillions: 6 may be written as "$6 million".
+      if (typeof v === 'number' && key.endsWith('Millions')) known.add(v * 1e6);
+    }
   }
 }

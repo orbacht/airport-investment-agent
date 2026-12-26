@@ -84,6 +84,25 @@ describe('chat', () => {
     expect(JSON.stringify(logs)).not.toContain('Hi there');
   });
 
+  it('says so when the model ends without an answer', async () => {
+    await start(answers([call('find_airport', { query: 'SFO' }), text('')]));
+    expect(await (await post([say('Tell me about SFO')])).text()).toContain('The model could not answer. Please try again.');
+    expect(logs).toContainEqual({ event: 'empty_answer', finishReason: 'stop' });
+  });
+
+  it('keeps the advice to wait when the model reaches its limit after a tool call', async () => {
+    let step = 0;
+    await start(new MockLanguageModelV4({
+      doStream: async () => {
+        if (step++ > 0) throw new APICallError({ message: 'token rate limit', url: '', requestBodyValues: {}, statusCode: 429, isRetryable: false });
+        return { stream: simulateReadableStream({ chunks: call('find_airport', { query: 'SFO' }) }) };
+      },
+    }));
+    const body = await (await post([say('Tell me about SFO')])).text();
+    expect(body).toContain(BUSY);
+    expect(body).not.toContain('The model could not answer');
+  });
+
   it.each([
     ['no code', {}],
     ['a wrong code', { 'x-access-code': 'nope' }],
