@@ -40,10 +40,17 @@ One container holds the React page, the Node server and the read-only data. The 
 
 We use a public API wherever a suitable one exists, and files only where none does.
 
-- **APIs, when the snapshot is built:** the BTS airport summary gives passengers and seats, which drive growth, load factor and scale. The National Transportation Atlas Database gives FAA coordinates and runways.
-- **API, live in the chat:** the FAA status feed gives current delays and notices. It never changes a score or a rank. If it fails, the agent says that the status is unknown.
-- **Open map, when the gate table is built:** OpenStreetMap gives approximate gate counts. No official list covers all airports.
-- **Files:** routes, airlines, delays, airport categories, runway rates and terminal grants. We found no suitable public API for them. One for international routes exists, but it ends in June 2026 and has no domestic routes.
+| API | What we use it for | When it is called |
+|---|---|---|
+| [BTS T-100 airport summary](https://data.bts.gov/d/r495-tyji) | Passengers and seats, which drive growth, load factor and scale | When the snapshot is built |
+| NTAD [Aviation Facilities](https://geodata.bts.gov/datasets/usdot::aviation-facilities/about) and [Runways](https://doi.org/10.21949/1529077) | FAA coordinates of airports, number and length of runways | When the snapshot is built |
+| [Overpass API of OpenStreetMap](https://overpass-api.de/) | Approximate gate counts, because no official list covers all airports | When the gate table is built |
+| [FAA airspace status](https://nasstatus.faa.gov/) | Current delays and notices. Never changes a score or a rank | Live, during the chat |
+| Azure OpenAI | The language model that chooses tools and writes the answers | Live, during the chat |
+
+BTS is the Bureau of Transportation Statistics. NTAD is its National Transportation Atlas Database.
+
+**Files:** routes, airlines, delays, airport categories, runway rates and terminal grants, from BTS and the FAA. We found no suitable public API for them. One for international routes exists, but it ends in June 2026 and has no domestic routes.
 
 Scores use a fixed snapshot because its sources change monthly or less often, and because it gives repeatable results. [Data sources](data-sources.md#public-apis-and-files) has every link, period and API we checked.
 
