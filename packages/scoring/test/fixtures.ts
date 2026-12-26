@@ -12,6 +12,7 @@ export const airport = (over: Partial<AirportMetrics> = {}): AirportMetrics => (
   passengers: 3_000_000,
   passengerDepartures: 30_000,
   growthLastYearPct: 3,
+  passengers2019: 2_600_000,
   growthSince2019Pct: 15,
   loadFactorPct: 82,
   lateDeparturesPct: 20,

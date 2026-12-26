@@ -7,6 +7,9 @@ export const MONTHS_IN_PERIOD = 12;
 /** Below this many departing passengers an airport is called small. */
 export const SMALL_AIRPORT = 1_000_000;
 
+/** With fewer passengers in 2019, growth since then is a huge percentage that says nothing, so it is not listed. */
+export const MIN_2019_PASSENGERS = 10_000;
+
 export type Source = { name: string; url: string };
 
 export const SOURCES = {
@@ -26,6 +29,8 @@ export const CAVEATS = {
   shutdown: 'The FAA ordered temporary flight cuts at 40 busy airports from 7 to 17 November 2025, inside this period.',
   gaps: 'Some airlines have missing reports, so totals at this airport are understated.',
   operating: 'Passengers belong to the airline that flew the plane, so regional partners of a large airline appear under their own names.',
+  baseline2019: `Airports with fewer than ${MIN_2019_PASSENGERS.toLocaleString('en-US')} departing passengers in 2019 are left out of this list, because growth from almost nothing gives a huge percentage with no meaning. The cutoff is our judgment.`,
+  below2019: 'Fewer passengers than in 2019 is a sign against large unmet demand, although limits on flights can also hold traffic down.',
   causes: 'Delay causes are shares of delay minutes, for flights that arrived 15 or more minutes late. Severe weather is separate from ordinary bad weather, which counts under the air traffic system.',
   destinations: 'A destination counts when it had at least 52 flights in the period, about one a week.',
   cargo: 'Cargo is freight and mail in short tons of 2,000 pounds, on cargo and passenger flights. It is counted on every flight, so cargo that stays on a plane during a fuel stop counts as both arriving and departing. This matters most at Anchorage.',

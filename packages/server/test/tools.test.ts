@@ -42,6 +42,8 @@ describe('the four example questions', () => {
   it('never claims to measure unmet demand at SFO', async () => {
     const r = await run('unmet_demand_signals', { code: 'SFO' });
     expect(r.data).toMatchObject({ unmetDemandIsMeasured: false, limitedBy: 'runway' });
+    expect(r.data.growthSince2019Pct).toBe(-4.8);
+    expect(r.caveats.join()).toContain('sign against large unmet demand');
     expect(r.data.fullRoutes).toBeGreaterThan(0);
     expect(r.data.fullRoutes).toBeLessThan(r.data.routesWithWeeklyService);
   });
@@ -154,6 +156,10 @@ it('sorts by one measured value, and leaves out airports without it', async () =
   const smallest = await run('sort_airports', { measure: 'departingPassengers', order: 'lowest', limit: 3 });
   const values = smallest.data.airports.map((a: { value: number }) => a.value);
   expect(values).toEqual([...values].sort((a, b) => a - b));
+  const since2019 = await run('sort_airports', { measure: 'growthSince2019', limit: 15 });
+  expect(since2019.data.airports.map((a: { code: string }) => a.code)).not.toContain('BIH');
+  expect(since2019.data.airports[0].value).toBeLessThan(2000);
+  expect(since2019.caveats.join()).toContain('10,000');
   const late = await run('sort_airports', { measure: 'lateDepartures' });
   expect(late.data.airportsWithoutValue).toBeGreaterThan(50);
 });

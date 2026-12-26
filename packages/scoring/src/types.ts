@@ -15,6 +15,8 @@ export interface AirportMetrics {
   passengerDepartures: number | null;
   /** Change against the 12 months before the window, as a percentage. */
   growthLastYearPct: number | null;
+  /** Departing passengers in calendar year 2019. */
+  passengers2019: number | null;
   /** Change against calendar year 2019, as a percentage. */
   growthSince2019Pct: number | null;
   loadFactorPct: number | null;

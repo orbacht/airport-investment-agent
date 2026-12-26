@@ -50,6 +50,7 @@ WITH passenger AS (
 )
 SELECT a.code, a.faa_code AS "faaCode", a.name, a.city, a.state, a.tier, a.hub_size AS "hubSize",
   p.passengers::DOUBLE AS passengers,
+  p.passengers_2019::DOUBLE AS passengers2019,
   p.departures::DOUBLE AS "passengerDepartures",
   (100.0 * p.passengers / nullif(p.passengers_prior, 0) - 100)::DOUBLE AS "growthLastYearPct",
   (100.0 * p.passengers / nullif(p.passengers_2019, 0) - 100)::DOUBLE AS "growthSince2019Pct",

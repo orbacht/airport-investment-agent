@@ -6,7 +6,7 @@ import { POUNDS_PER_TON, PRIOR_WINDOW } from '@airport-agent/scoring/metrics';
 import { tool } from 'ai';
 import { z } from 'zod';
 import type { Airport, AirportData } from './airports.ts';
-import { CAVEATS, FLIGHT_GROUPS, longerThan, MONTHS_IN_PERIOD, PERIOD, REGULAR_FLIGHTS, round, share, SMALL_AIRPORT, type Source, SOURCES, sum } from './facts.ts';
+import { CAVEATS, FLIGHT_GROUPS, longerThan, MIN_2019_PASSENGERS, MONTHS_IN_PERIOD, PERIOD, REGULAR_FLIGHTS, round, share, SMALL_AIRPORT, type Source, SOURCES, sum } from './facts.ts';
 import {
   buildReport, DETAIL_AIRPORTS, describeSelection, REPORT_MINUTES, REPORT_PART_NAMES, REPORT_PARTS, ReportStore, type Selection, selectAirports, selects,
   tooManyForDetails,
@@ -36,7 +36,7 @@ function cargoTons(m: AirportMetrics): number | null {
 const MEASURES = {
   departingPassengers: { label: 'Departing passengers', unit: '', value: (m: AirportMetrics) => m.passengers },
   growthLastYear: { label: 'Passenger growth in the last year', unit: '%', value: (m: AirportMetrics) => m.growthLastYearPct },
-  growthSince2019: { label: 'Passenger growth since 2019', unit: '%', value: (m: AirportMetrics) => m.growthSince2019Pct },
+  growthSince2019: { label: 'Passenger growth since 2019', unit: '%', value: (m: AirportMetrics) => ((m.passengers2019 ?? 0) >= MIN_2019_PASSENGERS ? m.growthSince2019Pct : null) },
   loadFactor: { label: 'Seats filled', unit: '%', value: (m: AirportMetrics) => m.loadFactorPct },
   lateDepartures: { label: 'Departures at least 15 minutes late', unit: '%', value: (m: AirportMetrics) => m.lateDeparturesPct },
   taxiOutMinutes: { label: 'Average taxi-out time', unit: ' min', value: (m: AirportMetrics) => m.taxiOutMinutes },
@@ -44,8 +44,9 @@ const MEASURES = {
   longestRunwayFeet: { label: 'Longest runway', unit: ' ft', value: (m: AirportMetrics) => m.longestRunwayFeet },
 } as const;
 
-/** Measures that do not come from passenger traffic. */
+/** Measures that need their own source or caveats. */
 const MEASURE_NOTES: Partial<Record<keyof typeof MEASURES, { source: Source; caveats: string[] }>> = {
+  growthSince2019: { source: SOURCES.routes, caveats: [CAVEATS.baseline2019, CAVEATS.segments, CAVEATS.shutdown] },
   lateDepartures: { source: SOURCES.onTime, caveats: [CAVEATS.onTime, CAVEATS.shutdown] },
   taxiOutMinutes: { source: SOURCES.onTime, caveats: [CAVEATS.onTime, CAVEATS.shutdown] },
   cargoTons: { source: SOURCES.routes, caveats: [CAVEATS.cargo, CAVEATS.cargoList] },
@@ -272,7 +273,7 @@ export function createTools(data: AirportData, reports = new ReportStore()) {
 
     unmet_demand_signals: tool({
       description:
-        'Signals that demand may exceed supply at one US airport: how full flights are, on which routes and months, and what limits growth. Unmet demand itself cannot be measured.',
+        'Signals for and against demand exceeding supply at one US airport: how full flights are, on which routes and months, passengers against last year and 2019, and what limits growth. Unmet demand itself cannot be measured.',
       inputSchema: z.object({ code: Code }),
       execute: async ({ code }) => {
         const result = scoredAirport(code);
@@ -290,6 +291,8 @@ export function createTools(data: AirportData, reports = new ReportStore()) {
             name: airport.name,
             unmetDemandIsMeasured: false,
             loadFactorPct: round(score.metrics.loadFactorPct),
+            growthLastYearPct: round(score.metrics.growthLastYearPct),
+            growthSince2019Pct: round(score.metrics.growthSince2019Pct),
             fullRouteThresholdPct: FULL,
             routesWithWeeklyService: routes.length,
             fullRoutes: full.length,
@@ -304,6 +307,7 @@ export function createTools(data: AirportData, reports = new ReportStore()) {
           [SOURCES.routes, SOURCES.onTime, SOURCES.capacity],
           [
             'Unmet demand cannot be observed: no source shows travelers who did not fly. These are signals only.',
+            ...((score.metrics.growthSince2019Pct ?? 0) < 0 ? [CAVEATS.below2019] : []),
             'The full-route threshold is our judgment.',
             CAVEATS.terminal,
             CAVEATS.shutdown,

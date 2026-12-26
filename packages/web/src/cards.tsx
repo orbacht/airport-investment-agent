@@ -284,10 +284,11 @@ function DemandSignals({ result }: { result: Result<'unmet_demand_signals'> }) {
           <p>Fullest months: {d.fullestMonths.map((m) => `${month(m.month)} ${percent(m.loadFactorPct)}`).join('; ')}.</p>
         </>
       }>
-      <dl className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <dl className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Figure label="Seats filled" value={percent(d.loadFactorPct)} />
         <Figure label={`Routes at least ${d.fullRouteThresholdPct}% full`} value={`${d.fullRoutes} of ${d.routesWithWeeklyService}`} />
         <Figure label="Passengers on those routes" value={percent(d.passengersOnFullRoutesPct)} />
+        <Figure label="Passengers since 2019" value={change(d.growthSince2019Pct)} />
       </dl>
       <LimitSummary limit={d.limitedBy} meaning={d.limitMeaning} confidence={d.limitConfidence} />
       {d.largestFullRoutes.length > 0 && (
@@ -310,7 +311,7 @@ function Sorted({ result }: { result: Result<'sort_airports'> }) {
   ];
   return (
     <Frame title={d.measure} subtitle={notes.join(' ')} result={result}
-      details={d.airportsWithoutValue > 0 && <p>No data for this: {count(d.airportsWithoutValue)} {d.airportsWithoutValue === 1 ? 'airport' : 'airports'}, left out of the list.</p>}>
+      details={d.airportsWithoutValue > 0 && <p>No usable value: {count(d.airportsWithoutValue)} {d.airportsWithoutValue === 1 ? 'airport' : 'airports'}, left out of the list.</p>}>
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-line text-muted">
