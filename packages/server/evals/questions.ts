@@ -153,7 +153,7 @@ export async function questions(t: TruthTable): Promise<Question[]> {
   limit('Is there a legal limit on flights at Reagan National?', /slot|federal/i);
   limit('Does Long Beach have any flight limits?', /58|slot|noise/i);
   limit('How sure are you that the terminal limits growth at Bozeman?', /low|infer/i);
-  limit('What is the passenger cap at John Wayne airport?', /12\.2 million|12,200,000/);
+  limit('What is the passenger cap at John Wayne airport?', /12\.5 million|12,500,000/);
   limit('What limits growth at Bangor?', /terminal|gate/i);
   limit('How close is SFO to its runway capacity?', /84/);
   limit('How much of its poor-weather runway rate does Boston use?', /7[89](\.\d)?%/);

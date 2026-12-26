@@ -17,7 +17,7 @@ export const OPERATING_LIMITS: readonly OperatingLimit[] = [
     code: 'SNA',
     kind: 'local',
     summary:
-      'A settlement agreement limits the airport to 12.5 million passengers a year from 2026 through 2030. The limit would be 12.2 million if traffic had stayed below 11.21 million in every year from 2021 to 2025, but the airport reported 11.74 million in 2023.',
+      'A settlement agreement limits the airport to 12.2 million or 12.5 million passengers a year from 2026 through 2030. The higher limit applies if traffic reached 11.21 million between 2021 and 2025 and certain mitigation measures are met. The airport reported 11.74 million in 2023, so we use 12.5 million, but we could not confirm the mitigation measures.',
     // The 2023 count, 11,741,325: https://ocair.com/news/2024/01/25/statistics-december-2023
     annualPassengers: 12_500_000,
     url: 'https://www.ocair.com/about/administration/settlement-agreement/key-provisions-settlement-agreement/',
