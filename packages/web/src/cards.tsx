@@ -9,6 +9,8 @@ const SHORT_LIST = 5;
 const change = (n: number | null) => (n === null ? NA : `${n > 0 ? '+' : ''}${oneDecimal.format(n)}%`);
 const minutes = (n: number | null) => (n === null ? NA : `${oneDecimal.format(n)} min`);
 
+const feet = (n: number | null) => (n === null ? NA : `${number.format(n)} ft`);
+
 export function Cards({ cards, actions }: { cards: readonly Card[]; actions: CardActions }) {
   return cards.map((card) => <CardView key={`${card.tool} ${'code' in card.result.data ? card.result.data.code : ''}`} card={card} actions={actions} />);
 }
@@ -29,6 +31,8 @@ function CardView({ card, actions }: { card: Card; actions: CardActions }) {
       return <Sorted result={card.result} />;
     case 'airport_operations':
       return <Operations result={card.result} />;
+    case 'airport_cargo':
+      return <Cargo result={card.result} />;
     case 'scoring_method':
       return <Method result={card.result} />;
     case 'report_options':
@@ -149,6 +153,7 @@ function Comparison({ result }: { result: Result<'compare_airports'> }) {
     { label: 'Departures 15+ min late', show: (a) => percent(a.lateDeparturesPct) },
     { label: 'Average taxi-out', show: (a) => minutes(a.averageTaxiOutMinutes) },
     { label: 'Runway use, poor weather', show: (a) => percent(a.runwayUseInPoorWeatherPct) },
+    { label: 'Longest runway', show: (a) => feet(a.longestRunwayFeet) },
     { label: 'Seats filled', show: (a) => percent(a.loadFactorPct) },
     { label: 'Passengers since 2019', show: (a) => change(a.growthSince2019Pct) },
     { label: 'Departing passengers', show: (a) => count(a.departingPassengers) },
@@ -203,6 +208,7 @@ function Bottleneck({ result }: { result: Result<'airport_details'> }) {
           <Evidence title="Evidence" evidence={a.evidence} limit={a.officialLimit} />
           {a.dataConfidenceReasons.length > 0 && <p>Data confidence is {a.dataConfidence}: {a.dataConfidenceReasons.join(' ')}</p>}
           <p>Departing passengers: {a.departingPassengersByYear.map((y) => `${y.year}: ${number.format(y.passengers)}`).join('; ')}. 2020 and 2021 are not loaded.</p>
+          {a.runwayLengths.length > 0 && <p>Runways: {a.runwayLengths.map((r) => `${r.runway} ${feet(r.lengthFeet)}`).join('; ')}.</p>}
           {a.nearbyRelievers.length > 0 && (
             <p>Reliever airports nearby, which can take private flights: {a.nearbyRelievers.map((r) => `${r.name} (${r.code}, ${r.miles} miles)`).join('; ')}.</p>
           )}
@@ -304,7 +310,7 @@ function Sorted({ result }: { result: Result<'sort_airports'> }) {
   ];
   return (
     <Frame title={d.measure} subtitle={notes.join(' ')} result={result}
-      details={d.airportsWithoutValue > 0 && <p>{count(d.airportsWithoutValue)} airports have no data for this and are left out.</p>}>
+      details={d.airportsWithoutValue > 0 && <p>No data for this: {count(d.airportsWithoutValue)} {d.airportsWithoutValue === 1 ? 'airport' : 'airports'}, left out of the list.</p>}>
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-line text-muted">
@@ -384,6 +390,51 @@ function Operations({ result }: { result: Result<'airport_operations'> }) {
           ))}
         </tbody>
       </table>
+    </Frame>
+  );
+}
+
+function Cargo({ result }: { result: Result<'airport_cargo'> }) {
+  const d = result.data;
+  return (
+    <Frame title={`Cargo at ${d.code}`} subtitle={`${d.name}. Freight and mail in short tons.`} result={result}
+      details={
+        <>
+          <p>Mail: {number.format(d.mailTons)} tons. Compared with the year before: {change(d.changeLastYearPct)}. Compared with 2019: {change(d.changeSince2019Pct)}.</p>
+          {d.largestDestinations.length > 0 && (
+            <p>Largest destinations: {d.largestDestinations.map((r) => `${r.city ?? r.destination} (${r.destination}) ${number.format(r.tons)} tons`).join('; ')}.</p>
+          )}
+        </>
+      }>
+      <dl className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Figure label="Tons departing" value={count(d.departingTons)} />
+        <Figure label="Tons arriving" value={count(d.arrivingTons)} />
+        <Figure label="On cargo flights" value={percent(d.onCargoFlightsPct)} />
+        <Figure label="International" value={percent(d.internationalPct)} />
+      </dl>
+      {d.largestAirlines.length > 0 && (
+        <>
+          <h3 className="mb-1 text-sm font-medium">Largest airlines by cargo</h3>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-line text-muted">
+                <th scope="col" className="py-2 text-left font-normal">Airline</th>
+                <th scope="col" className="py-2 pl-3 text-right font-normal">Tons</th>
+                <th scope="col" className="py-2 pl-3 text-right font-normal">Share</th>
+              </tr>
+            </thead>
+            <tbody>
+              {d.largestAirlines.map((a) => (
+                <tr key={a.airline} className="border-b border-line last:border-0">
+                  <th scope="row" className="py-2 text-left font-normal">{a.airline}</th>
+                  <td className="py-2 pl-3 text-right tabular-nums">{count(a.tons)}</td>
+                  <td className="py-2 pl-3 text-right tabular-nums">{percent(a.sharePct)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
     </Frame>
   );
 }

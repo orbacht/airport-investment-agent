@@ -14,7 +14,8 @@ export const REPORT_PARTS = {
   score_parts: { label: 'Score parts', detail: 'Growth, load factor, congestion and scale, each from 0 to 100' },
   growth_limit: { label: 'What limits growth', detail: 'Likely limit, confidence, evidence and official limits' },
   traffic: { label: 'Traffic and growth', detail: 'Departing passengers, flights, growth and seats filled' },
-  congestion: { label: 'Congestion and runways', detail: 'Late departures, taxi-out time and runway use' },
+  congestion: { label: 'Congestion and runways', detail: 'Late departures, taxi-out time, runway use and longest runway' },
+  cargo: { label: 'Cargo', detail: 'Freight and mail in short tons, departing and arriving' },
   passengers_by_year: { label: 'Passengers by year', detail: 'Separate sheet, full calendar years' },
   routes: { label: 'Largest routes', detail: 'Separate sheet, up to 15 routes for each airport' },
   long_haul: { label: 'Long haul share', detail: 'Separate sheet, passenger, cargo and all flights' },
@@ -131,7 +132,12 @@ function airportColumns(data: AirportData, parts: ReadonlySet<ReportPart>, weigh
       { title: 'Average taxi-out, minutes', width: 13, format: ONE, value: (a) => round(a.metrics.taxiOutMinutes) },
       { title: 'Late minutes due to air traffic system, %', width: 16, format: ONE, value: (a) => round(a.metrics.nasDelaySharePct) },
       { title: 'Runways', width: 9, format: WHOLE, value: (a) => a.metrics.runwayCount },
+      { title: 'Longest runway, feet', width: 11, format: WHOLE, value: (a) => a.metrics.longestRunwayFeet },
       { title: 'Runway use in poor weather, %', width: 14, format: WHOLE, value: (a) => round(diagnose(a.metrics).runwayUsePct, 0) },
+    ],
+    cargo: [
+      { title: 'Cargo departing, short tons', width: 13, format: WHOLE, value: (a) => round(a.metrics.cargoOutTons, 0) },
+      { title: 'Cargo arriving, short tons', width: 13, format: WHOLE, value: (a) => round(a.metrics.cargoInTons, 0) },
     ],
   };
   return [...identity, ...REPORT_PART_NAMES.flatMap((p) => (parts.has(p) ? (groups[p] ?? []) : []))];
@@ -217,7 +223,7 @@ function aboutSheet(selection: Selection, airports: number, weights: Weights, so
       ...Object.entries(CONFIDENCE_INFO).map(([level, text]) => line(level, text)),
       [],
       title('Limits of this report'),
-      ...[NOT_COVERED, CAVEATS.terminal, CAVEATS.onTime, CAVEATS.segments, CAVEATS.shutdown].map((text) => [null, cell(text, undefined, true)]),
+      ...[NOT_COVERED, CAVEATS.terminal, CAVEATS.onTime, CAVEATS.segments, CAVEATS.cargo, CAVEATS.runwayLength, CAVEATS.shutdown].map((text) => [null, cell(text, undefined, true)]),
       [],
       title('Sources'),
       ...sources.map((s) => line(s.name, s.url)),

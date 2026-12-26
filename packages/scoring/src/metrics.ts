@@ -6,6 +6,8 @@ export const WINDOW = { from: '2025-10', to: '2026-09' } as const;
 export const PRIOR_WINDOW = { from: '2024-10', to: '2025-09' } as const;
 
 const DAYS_IN_WINDOW = 365;
+/** BTS reports pounds. A short ton is 2,000 pounds. */
+export const POUNDS_PER_TON = 2000;
 const key = (month: string) => Number(month.replace('-', ''));
 const within = (w: { from: string; to: string }) =>
   `year::INTEGER * 100 + month BETWEEN ${key(w.from)} AND ${key(w.to)}`;
@@ -22,6 +24,12 @@ WITH passenger AS (
   FROM routes_monthly_clean WHERE flight_type = 'passenger' GROUP BY 1
 ), all_flights AS (
   SELECT origin AS code, sum(departures_performed) AS departures
+  FROM routes_monthly_clean WHERE ${within(WINDOW)} GROUP BY 1
+), cargo_out AS (
+  SELECT origin AS code, sum(freight_lb + mail_lb) / ${POUNDS_PER_TON} AS tons
+  FROM routes_monthly_clean WHERE ${within(WINDOW)} GROUP BY 1
+), cargo_in AS (
+  SELECT destination AS code, sum(freight_lb + mail_lb) / ${POUNDS_PER_TON} AS tons
   FROM routes_monthly_clean WHERE ${within(WINDOW)} GROUP BY 1
 ), ontime AS (
   SELECT airport AS code,
@@ -52,12 +60,17 @@ SELECT a.code, a.faa_code AS "faaCode", a.name, a.city, a.state, a.tier, a.hub_s
   least(100, 100.0 * o.flights / nullif(p.departures, 0))::DOUBLE AS "onTimeCoveragePct",
   (2.0 * f.departures / ${DAYS_IN_WINDOW})::DOUBLE AS "dailyOperations",
   a.runway_count AS "runwayCount",
+  a.longest_runway_ft AS "longestRunwayFeet",
+  co.tons::DOUBLE AS "cargoOutTons",
+  ci.tons::DOUBLE AS "cargoInTons",
   r.instrument::INTEGER AS "instrumentRate",
   r.year::INTEGER AS "capacityProfileYear",
   coalesce(100.0 * g.departures / nullif(g.departures + f.departures, 0), 0)::DOUBLE AS "missingReportsPct"
 FROM airports a
 LEFT JOIN passenger p USING (code)
 LEFT JOIN all_flights f USING (code)
+LEFT JOIN cargo_out co USING (code)
+LEFT JOIN cargo_in ci USING (code)
 LEFT JOIN ontime o USING (code)
 LEFT JOIN rates r USING (code)
 LEFT JOIN gaps g USING (code)

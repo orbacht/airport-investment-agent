@@ -12,6 +12,7 @@ export type Source = { name: string; url: string };
 export const SOURCES = {
   routes: { name: 'BTS T-100 Segment (All Carriers)', url: 'https://www.transtats.bts.gov/DL_SelectFields.aspx?gnoyr_VQ=FMG&QO_fu146_anzr=Nv4%20Pn44vr45' },
   onTime: { name: 'BTS Airline On-Time Performance', url: 'https://www.transtats.bts.gov/Tables.asp?QO_VQ=EFD' },
+  runways: { name: 'FAA runway data (NTAD)', url: 'https://doi.org/10.21949/1529077' },
   faa: { name: 'FAA NPIAS 2027-2031, Appendix A', url: 'https://www.faa.gov/airports/planning_capacity/npias/2027/NPIAS-2027-2031-App-A.xlsx' },
   capacity: { name: 'FAA Airport Capacity Profiles', url: 'https://www.faa.gov/airports/planning_capacity/profiles' },
 } as const;
@@ -27,6 +28,9 @@ export const CAVEATS = {
   operating: 'Passengers belong to the airline that flew the plane, so regional partners of a large airline appear under their own names.',
   causes: 'Delay causes are shares of delay minutes, for flights that arrived 15 or more minutes late. Severe weather is separate from ordinary bad weather, which counts under the air traffic system.',
   destinations: 'A destination counts when it had at least 52 flights in the period, about one a week.',
+  cargo: 'Cargo is freight and mail in short tons of 2,000 pounds, on cargo and passenger flights. It is counted on every flight, so cargo that stays on a plane during a fuel stop counts as both arriving and departing. This matters most at Anchorage.',
+  cargoList: 'Only airports with regular airline service are listed, so airports used mainly by cargo airlines can be missing.',
+  runwayLength: 'Runway length is the physical length in feet, from FAA data of November 2026. Water landing lanes are included. The usable length can be shorter, and the length alone does not show which aircraft can use a runway.',
   segments: 'Passengers are counted on each flight, including those who connect.',
 } as const;
 

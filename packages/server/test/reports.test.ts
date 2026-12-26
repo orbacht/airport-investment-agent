@@ -46,6 +46,13 @@ describe('the Excel report', () => {
     for (const column of ['E', 'F', 'G']) expect(sheet(files, 1)).not.toMatch(new RegExp(`r="${column}2"[^>]*><v>`));
   });
 
+  it('holds cargo in tons', async () => {
+    const files = unzip((await buildReport(data, { codes: ['MEM'] }, ['cargo'])).file);
+    const { cargoOutTons, cargoInTons } = data.score('MEM')!.metrics;
+    expect(sheet(files, 1)).toContain(`<v>${Math.round(cargoOutTons!)}</v>`);
+    expect(sheet(files, 1)).toContain(`<v>${Math.round(cargoInTons!)}</v>`);
+  });
+
   it('keeps airports that custom weights cannot score, and lists them last', () => {
     const weights = { growth: 0, loadFactor: 0, congestion: 100, scale: 0 };
     const all = selectAirports(data, { weights });

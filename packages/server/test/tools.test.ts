@@ -124,6 +124,23 @@ it('gives airlines, regular destinations, punctuality and delay causes', async (
   expect(causes.reduce((a, b) => a + b, 0)).toBeCloseTo(100, 0);
 });
 
+it('gives cargo in tons, and the parts agree with the total', async () => {
+  const { data: d } = await run('airport_cargo', { code: 'MEM' });
+  expect(d.largestAirlines[0].airline).toMatch(/Federal Express/);
+  expect(Math.abs(d.departingTons + d.arrivingTons - d.totalTons)).toBeLessThanOrEqual(1);
+  const sorted = await run('sort_airports', { measure: 'cargoTons' });
+  expect(sorted.data.airports.slice(0, 3).map((a: { code: string }) => a.code)).toEqual(['ANC', 'SDF', 'MEM']);
+  expect(sorted.data.airports[2].value).toBe(d.totalTons);
+  expect(sorted.caveats.join()).toContain('fuel stop');
+});
+
+it('gives the length of every runway in feet', async () => {
+  const { data: d } = await run('airport_details', { code: 'DEN' });
+  expect(d.runwayLengths[0]).toEqual({ runway: '16R/34L', lengthFeet: 16000 });
+  expect(d.runwayLengths).toHaveLength(d.runways);
+  expect(d.longestRunwayFeet).toBe(16000);
+});
+
 it('leaves out one-off flights when it counts destinations, and keeps missing on-time data empty', async () => {
   const r = await run('airport_operations', { code: 'HVN' });
   expect(r.data.airlinesWithWeeklyFlights).toBe(2);

@@ -28,6 +28,11 @@ export interface AirportMetrics {
   /** Average takeoffs and landings per day, all flight types. */
   dailyOperations: number | null;
   runwayCount: number | null;
+  /** Physical length. Not used in the score. */
+  longestRunwayFeet: number | null;
+  /** Freight and mail in short tons over the comparison window. Not used in the score. */
+  cargoOutTons: number | null;
+  cargoInTons: number | null;
   /** Highest published hourly runway rate in poor weather, from the FAA profile. */
   instrumentRate: number | null;
   capacityProfileYear: number | null;

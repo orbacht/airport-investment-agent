@@ -2,7 +2,7 @@ import {
   type AirportMetrics, applyWeights, COMPONENTS, type ComponentScores, CONFIDENCE_INFO, DEFAULT_WEIGHTS, diagnose, LIMIT_INFO, NOT_COVERED, PART_INFO, type RankedAirport,
   rankAirports, rankStability, READING_STEPS, REGIONS,
 } from '@airport-agent/scoring';
-import { PRIOR_WINDOW } from '@airport-agent/scoring/metrics';
+import { POUNDS_PER_TON, PRIOR_WINDOW } from '@airport-agent/scoring/metrics';
 import { tool } from 'ai';
 import { z } from 'zod';
 import type { Airport, AirportData } from './airports.ts';
@@ -28,6 +28,10 @@ const State = z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, 'Use a two-let
 
 const Region = z.enum(Object.keys(REGIONS) as [keyof typeof REGIONS]);
 const Limit = z.enum(['terminal', 'runway', 'regulation', 'demand', 'unclear']);
+/** Null when either direction is unknown, so that half a total is never shown as the whole. */
+function cargoTons(m: AirportMetrics): number | null {
+  return m.cargoOutTons === null || m.cargoInTons === null ? null : m.cargoOutTons + m.cargoInTons;
+}
 /** Measured values that airports can be sorted by. */
 const MEASURES = {
   departingPassengers: { label: 'Departing passengers', unit: '', value: (m: AirportMetrics) => m.passengers },
@@ -36,7 +40,17 @@ const MEASURES = {
   loadFactor: { label: 'Seats filled', unit: '%', value: (m: AirportMetrics) => m.loadFactorPct },
   lateDepartures: { label: 'Departures at least 15 minutes late', unit: '%', value: (m: AirportMetrics) => m.lateDeparturesPct },
   taxiOutMinutes: { label: 'Average taxi-out time', unit: ' min', value: (m: AirportMetrics) => m.taxiOutMinutes },
+  cargoTons: { label: 'Cargo, departing and arriving', unit: ' tons', value: cargoTons },
+  longestRunwayFeet: { label: 'Longest runway', unit: ' ft', value: (m: AirportMetrics) => m.longestRunwayFeet },
 } as const;
+
+/** Measures that do not come from passenger traffic. */
+const MEASURE_NOTES: Partial<Record<keyof typeof MEASURES, { source: Source; caveats: string[] }>> = {
+  lateDepartures: { source: SOURCES.onTime, caveats: [CAVEATS.onTime, CAVEATS.shutdown] },
+  taxiOutMinutes: { source: SOURCES.onTime, caveats: [CAVEATS.onTime, CAVEATS.shutdown] },
+  cargoTons: { source: SOURCES.routes, caveats: [CAVEATS.cargo, CAVEATS.cargoList] },
+  longestRunwayFeet: { source: SOURCES.runways, caveats: [CAVEATS.runwayLength] },
+};
 
 /** Which airports go into a report. */
 const ReportSelection = z.object({
@@ -144,7 +158,7 @@ export function createTools(data: AirportData, reports = new ReportStore()) {
 
     sort_airports: tool({
       description:
-        'List US airports by one measured value, highest or lowest first: passengers, growth in the last year, growth since 2019, seats filled, late departures or taxi-out time. Use it for the largest, smallest, fastest growing, fullest or most delayed airports. It does not use the opportunity score.',
+        'List US airports by one measured value, highest or lowest first: passengers, growth in the last year, growth since 2019, seats filled, late departures, taxi-out time, cargo weight or longest runway. Use it for the largest, smallest, fastest growing, fullest or most delayed airports, the largest cargo airports and the longest runways. It does not use the opportunity score.',
       inputSchema: z.object({
         measure: z.enum(Object.keys(MEASURES) as [keyof typeof MEASURES]),
         order: z.enum(['highest', 'lowest']).default('highest'),
@@ -160,7 +174,8 @@ export function createTools(data: AirportData, reports = new ReportStore()) {
         if (known.length === 0) return fail('No airport matches these filters, or none has this value.');
         const sign = order === 'highest' ? -1 : 1;
         known.sort((a, b) => sign * ((value(a) ?? 0) - (value(b) ?? 0)) || a.code.localeCompare(b.code));
-        const delay = measure === 'lateDepartures' || measure === 'taxiOutMinutes';
+        const { source, caveats } = MEASURE_NOTES[measure] ?? { source: SOURCES.routes, caveats: [CAVEATS.segments, CAVEATS.shutdown] };
+        const digits = unit === ' tons' || unit === ' ft' ? 0 : 1;
         return done(
           {
             measure: label,
@@ -169,10 +184,10 @@ export function createTools(data: AirportData, reports = new ReportStore()) {
             minDepartingPassengers,
             airportsWithValue: known.length,
             airportsWithoutValue: matching.length - known.length,
-            airports: known.slice(0, limit).map((m, i) => ({ place: i + 1, code: m.code, name: m.name, city: m.city, state: m.state, value: round(value(m)), departingPassengers: m.passengers })),
+            airports: known.slice(0, limit).map((m, i) => ({ place: i + 1, code: m.code, name: m.name, city: m.city, state: m.state, value: round(value(m), digits), departingPassengers: m.passengers })),
           },
-          [delay ? SOURCES.onTime : SOURCES.routes],
-          delay ? [CAVEATS.onTime, CAVEATS.shutdown] : [CAVEATS.segments, CAVEATS.shutdown],
+          [source],
+          caveats,
         );
       },
     }),
@@ -187,11 +202,11 @@ export function createTools(data: AirportData, reports = new ReportStore()) {
           if (!result.ok) return result;
           found.push(result.score);
         }
-        const caveats: string[] = [CAVEATS.method, CAVEATS.onTime, CAVEATS.shutdown, CAVEATS.terminal];
+        const caveats: string[] = [CAVEATS.method, CAVEATS.onTime, CAVEATS.shutdown, CAVEATS.terminal, CAVEATS.runwayLength];
         if (found.some((s) => s.metrics.missingReportsPct > 2)) caveats.push(CAVEATS.gaps);
         return done(
           { weights, airports: found.map((s) => details(s, applyWeights(s, weights).score)) },
-          [SOURCES.routes, SOURCES.onTime, SOURCES.capacity],
+          [SOURCES.routes, SOURCES.onTime, SOURCES.capacity, SOURCES.runways],
           caveats,
         );
       },
@@ -199,7 +214,7 @@ export function createTools(data: AirportData, reports = new ReportStore()) {
 
     airport_details: tool({
       description:
-        'Full picture of one US airport: score, measured values, what limits growth with evidence, legal limits, passengers by year and nearby reliever airports.',
+        'Full picture of one US airport: score, measured values, what limits growth with evidence, legal limits, length of each runway, passengers by year and nearby reliever airports.',
       inputSchema: z.object({ code: Code }),
       execute: async ({ code }) => {
         const result = scoredAirport(code);
@@ -207,7 +222,7 @@ export function createTools(data: AirportData, reports = new ReportStore()) {
         const { airport, score } = result;
         const ranked = rankAirports(data.scored).find((a) => a.metrics.code === airport.code);
         const stability = rankStability(data.scored).find((s) => s.code === airport.code);
-        const caveats: string[] = [CAVEATS.method, CAVEATS.screening, CAVEATS.terminal, CAVEATS.onTime, CAVEATS.segments, CAVEATS.shutdown];
+        const caveats: string[] = [CAVEATS.method, CAVEATS.screening, CAVEATS.terminal, CAVEATS.onTime, CAVEATS.segments, CAVEATS.shutdown, CAVEATS.runwayLength];
         if (score.metrics.missingReportsPct > 2) caveats.push(CAVEATS.gaps);
         return done(
           {
@@ -216,11 +231,12 @@ export function createTools(data: AirportData, reports = new ReportStore()) {
             nationalRank: ranked?.rank ?? null,
             airportsRanked: data.scored.length,
             rankRangeIfWeightsShift: stability ? { best: stability.bestRank, worst: stability.worstRank } : null,
+            runwayLengths: await data.runways(airport.code),
             departingPassengersByYear: await data.years(airport.code),
             yearsNotInTheData: [2020, 2021],
             nearbyRelievers: data.relievers(airport, 40).slice(0, 5).map((r) => ({ code: r.code, name: r.name, miles: round(r.miles, 0) })),
           },
-          [SOURCES.routes, SOURCES.onTime, SOURCES.faa, SOURCES.capacity],
+          [SOURCES.routes, SOURCES.onTime, SOURCES.faa, SOURCES.capacity, SOURCES.runways],
           caveats,
         );
       },
@@ -346,6 +362,45 @@ export function createTools(data: AirportData, reports = new ReportStore()) {
       },
     }),
 
+    airport_cargo: tool({
+      description:
+        'Cargo weight at one US airport: tons departing and arriving, mail, share on cargo and on passenger flights, international share, change since last year and 2019, largest cargo airlines and destinations. Use it for freight, mail and cargo questions. For the number of cargo flights or their distance, use flight_distances.',
+      inputSchema: z.object({ code: Code }),
+      execute: async ({ code }) => {
+        const result = scoredAirport(code);
+        if (!result.ok) return result;
+        const { airport, score } = result;
+        const [cargo, leaders] = await Promise.all([data.cargo(airport.code), data.cargoLeaders(airport.code, 6)]);
+        if (!cargo) return fail(`${airport.name} (${airport.code}) has no flights in the data for this period, so its cargo is not known.`);
+        const total = cargo.outTons + cargo.inTons;
+        const change = (before: number) => (before > 0 ? round((100 * total) / before - 100) : null);
+        const tons = <T extends { tons: number }>(row: T, whole: number) => ({ ...row, tons: round(row.tons, 0) ?? 0, sharePct: share(row.tons, whole) });
+        const caveats: string[] = [CAVEATS.cargo, CAVEATS.shutdown];
+        if (score.metrics.missingReportsPct > 2) caveats.push(CAVEATS.gaps);
+        return done(
+          {
+            code: airport.code,
+            name: airport.name,
+            unit: 'short tons',
+            poundsPerTon: POUNDS_PER_TON,
+            totalTons: round(total, 0) ?? 0,
+            departingTons: round(cargo.outTons, 0) ?? 0,
+            arrivingTons: round(cargo.inTons, 0) ?? 0,
+            mailTons: round(cargo.mailTons, 0) ?? 0,
+            onCargoFlightsPct: share(cargo.cargoFlightTons, total),
+            onPassengerFlightsPct: share(cargo.passengerFlightTons, total),
+            internationalPct: share(cargo.internationalTons, total),
+            changeLastYearPct: change(cargo.lastYearTons),
+            changeSince2019Pct: change(cargo.tons2019),
+            largestAirlines: leaders.airlines.map((a) => tons(a, total)),
+            largestDestinations: leaders.destinations.map((d) => tons(d, cargo.outTons)),
+          },
+          [SOURCES.routes],
+          caveats,
+        );
+      },
+    }),
+
     scoring_method: tool({
       description: 'How the ranking works and how to read the results: score parts, weights, limits on growth, rank range and confidence. Use for questions about the method.',
       inputSchema: z.object({}),
@@ -461,6 +516,8 @@ function details(s: ComponentScores, score: number | null) {
     averageTaxiOutMinutes: round(m.taxiOutMinutes),
     airTrafficSystemShareOfDelayPct: round(m.nasDelaySharePct),
     runways: m.runwayCount,
+    longestRunwayFeet: m.longestRunwayFeet,
+    cargoTons: round(cargoTons(m), 0),
     runwayUseInPoorWeatherPct: round(d.runwayUsePct, 0),
     limitedBy: d.bottleneck,
     limitMeaning: d.meaning,

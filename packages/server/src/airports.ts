@@ -1,6 +1,6 @@
 import { DuckDBInstance, type DuckDBConnection } from '@duckdb/node-api';
 import { type ComponentScores, scoreComponents } from '@airport-agent/scoring';
-import { loadMetrics, WINDOW } from '@airport-agent/scoring/metrics';
+import { loadMetrics, POUNDS_PER_TON, PRIOR_WINDOW, WINDOW } from '@airport-agent/scoring/metrics';
 
 export interface Airport {
   code: string;
@@ -27,6 +27,18 @@ export interface RouteRow {
   passengers: number;
   seats: number;
   departures: number;
+}
+
+/** Short tons of freight and mail. */
+export interface Cargo {
+  outTons: number;
+  inTons: number;
+  mailTons: number;
+  cargoFlightTons: number;
+  passengerFlightTons: number;
+  internationalTons: number;
+  lastYearTons: number;
+  tons2019: number;
 }
 
 /** One calendar year or the comparison period of on-time data. */
@@ -68,7 +80,8 @@ const STATES: Record<string, string> = {
   VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming', GU: 'Guam', VI: 'Virgin Islands', AS: 'American Samoa', MP: 'Northern Mariana Islands',
 };
 
-const inWindow = `year::INTEGER * 100 + month BETWEEN ${WINDOW.from.replace('-', '')} AND ${WINDOW.to.replace('-', '')}`;
+const within = (w: { from: string; to: string }) => `year::INTEGER * 100 + month BETWEEN ${w.from.replace('-', '')} AND ${w.to.replace('-', '')}`;
+const inWindow = within(WINDOW);
 
 /** All data access for the tools. Every query is fixed here; the model only supplies checked values. */
 export class AirportData {
@@ -195,6 +208,51 @@ export class AirportData {
        GROUP BY 1 ORDER BY 1`,
       { code },
     )) as { month: string; passengers: number; seats: number }[];
+  }
+
+  async runways(code: string): Promise<{ runway: string; lengthFeet: number }[]> {
+    return (await rows(
+      this.#db,
+      `SELECT runway, length_ft AS "lengthFeet" FROM runways WHERE airport = $code ORDER BY length_ft DESC, runway`,
+      { code },
+    )) as { runway: string; lengthFeet: number }[];
+  }
+
+  /** Cargo on departing and arriving flights, or undefined when there were no flights in the period. */
+  async cargo(code: string): Promise<Cargo | undefined> {
+    const tons = (where: string) => `coalesce(sum(pounds) FILTER (${where}), 0)::DOUBLE / ${POUNDS_PER_TON}`;
+    const [row] = await rows(
+      this.#db,
+      `WITH moves AS (
+         SELECT 'out' AS way, destination AS other, year, month, flight_type, freight_lb + mail_lb AS pounds, mail_lb FROM routes_monthly_clean WHERE origin = $code
+         UNION ALL
+         SELECT 'in', origin, year, month, flight_type, freight_lb + mail_lb, mail_lb FROM routes_monthly_clean WHERE destination = $code
+       )
+       SELECT ${tons(`way = 'out' AND ${inWindow}`)} AS "outTons", ${tons(`way = 'in' AND ${inWindow}`)} AS "inTons",
+         coalesce(sum(mail_lb) FILTER (${inWindow}), 0)::DOUBLE / ${POUNDS_PER_TON} AS "mailTons",
+         ${tons(`flight_type = 'cargo' AND ${inWindow}`)} AS "cargoFlightTons", ${tons(`flight_type = 'passenger' AND ${inWindow}`)} AS "passengerFlightTons",
+         ${tons(`NOT a.is_us AND ${inWindow}`)} AS "internationalTons",
+         ${tons(within(PRIOR_WINDOW))} AS "lastYearTons", ${tons('year = 2019')} AS "tons2019"
+       FROM moves JOIN airports a ON a.code = moves.other HAVING count(*) FILTER (${inWindow}) > 0`,
+      { code },
+    );
+    return row as unknown as Cargo | undefined;
+  }
+
+  /** Largest airlines by cargo in both directions, and largest destinations by departing cargo. */
+  async cargoLeaders(code: string, limit: number): Promise<{ airlines: { airline: string; tons: number }[]; destinations: { destination: string; city: string | null; tons: number }[] }> {
+    const total = `sum(r.freight_lb + r.mail_lb)::DOUBLE / ${POUNDS_PER_TON}`;
+    const [airlines, destinations] = await Promise.all([
+      rows(this.#db, `SELECT * FROM (
+          SELECT coalesce(c.name, r.carrier) AS airline, sum(r.pounds)::DOUBLE / ${POUNDS_PER_TON} AS tons FROM (
+            SELECT carrier, freight_lb + mail_lb AS pounds FROM routes_monthly_clean WHERE origin = $code AND ${inWindow}
+            UNION ALL SELECT carrier, freight_lb + mail_lb FROM routes_monthly_clean WHERE destination = $code AND ${inWindow}
+          ) r LEFT JOIN carriers c USING (carrier) GROUP BY 1
+        ) WHERE tons > 0 ORDER BY tons DESC, airline LIMIT ${limit}`, { code }),
+      rows(this.#db, `SELECT r.destination, a.city, ${total} AS tons FROM routes_monthly_clean r LEFT JOIN airports a ON a.code = r.destination
+        WHERE r.origin = $code AND ${inWindow} GROUP BY 1, 2 HAVING ${total} > 0 ORDER BY tons DESC, 1 LIMIT ${limit}`, { code }),
+    ]);
+    return { airlines, destinations } as unknown as Awaited<ReturnType<AirportData['cargoLeaders']>>;
   }
 
   async airlines(code: string): Promise<{ airline: string; passengers: number; departures: number }[]> {
