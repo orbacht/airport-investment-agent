@@ -1,6 +1,6 @@
 # Airport Investment Intelligence Agent
 
-A chat agent that helps analysts find US airports where renovation would add the most flight and passenger capacity. It covers 516 commercial airports, ranks them, says what limits growth at each one, and explains the result in plain language.
+A chat agent that helps analysts find US airports where renovation would add the most flight and passenger capacity. It ranks 515 commercial airports in every US state and region, says what is likely to limit growth at each one, and explains the result in plain language.
 
 Built as a take-home assignment. It is a screening tool, not investment advice.
 
@@ -8,12 +8,18 @@ Built as a take-home assignment. It is a screening tool, not investment advice.
 
 ## What it answers
 
+The four example questions of the assignment:
+
 - Which airports in New England are strong candidates for terminal expansion?
 - Compare LA and Santa Ana airport congestion levels.
 - What is the percentage of long haul flights out of Anchorage airport?
 - What is the unmet flight demand in SFO airport and why?
+
+Other questions it handles, for any US airport, state or region:
+
 - Which airports in the Midwest score highest, and what limits them?
 - Why are flights from Chicago Midway so often late?
+- What are the long haul cargo routes from Memphis?
 - Are there delays at Newark right now?
 
 Each answer has a short verdict, a card filled directly from the data, and follow-up buttons. A side panel re-ranks airports with your own weights, shows them on a map, and tests what extra flights would mean. The panel needs no model call.
@@ -22,7 +28,41 @@ Ask for an Excel report and the agent asks which data you want, then creates the
 
 You can also speak a question and have an answer read aloud, in browsers that support it.
 
-## Read first
+## How it works
+
+1. **Score.** Code gives each airport 0 to 100 points for growth (30%), filled seats (25%), congestion (25%) and size (20%). The weights are judgment calls, and you can change them.
+2. **Limit.** Rules then say what holds growth back: a legal limit, runways or airspace, weak demand, or the terminal. This decides whether a new terminal would help.
+3. **Answer.** The language model picks from fourteen fixed tools and explains what they return. Code checks the numbers in each answer against the tool results and marks those that do not match.
+
+The five highest scores with the default weights, for September 2025 to August 2026:
+
+| Rank | Airport | Score | Likely limit | Confidence in the limit |
+|---|---|---|---|---|
+| 1 | Orlando (MCO) | 81.9 | Terminal | Medium |
+| 2 | Chicago O'Hare (ORD) | 81.7 | Runway | High |
+| 3 | Miami (MIA) | 80.3 | Runway | Medium |
+| 4 | San Diego (SAN) | 79.7 | Runway | High |
+| 5 | Appleton (ATW) | 79.1 | Terminal | Low |
+
+The rank alone would mislead: at three of these five, a new terminal alone would add few flights.
+
+## Data
+
+| Source | Used for | How |
+|---|---|---|
+| BTS T-100 airport summary | Passengers and seats | Public API, when the snapshot is built |
+| FAA airport locations and runways (NTAD) | Map, number and length of runways | Two public APIs, when the snapshot is built |
+| FAA airspace status | Delays and closures right now | Public API, live in the chat. It never changes a score |
+| BTS and FAA files | Routes, airlines, delays, airport categories, runway rates | Downloaded, because we found no suitable API |
+
+## Limits to know
+
+- We found no public source for airport costs, revenue, gates or terminal space. The score shows opportunity, not profit.
+- A terminal limit is an inference: demand is strong and nothing else explains the limit. Confidence in it is never high.
+- Unmet demand cannot be measured. The agent gives signals, such as full routes, and says so.
+- Temporary problems raise the congestion score. The agent marks large recent changes in delays, but the data does not show their cause.
+
+## More detail
 
 | Document | Content |
 |---|---|
@@ -58,8 +98,9 @@ Without a working model, the page, ranking, map and simulator still work. Only t
 | `npm run typecheck` | Strict TypeScript check |
 | `npm run data:check` | 28 checks on the snapshot, and rows to review |
 | `npm run data:build` | Rebuild the snapshot. The first run downloads about 2 GB and takes about an hour |
-| `npm run eval` | Ask the real model the test questions and check the answers. Uses about 290,000 tokens |
-| `npm run survey` | 210 questions checked against separately calculated figures. Uses about 2.1 million tokens and 20 minutes |
+| `npm run score:report` | Print the rankings and how firm each rank is |
+| `npm run eval` | Ask the real model the test questions and check the answers. Uses about 380,000 tokens |
+| `npm run survey` | 210 questions checked against separately calculated figures. Uses about 2.3 million tokens and 20 minutes |
 
 ## Structure
 
