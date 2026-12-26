@@ -82,7 +82,7 @@ The code was written with an AI coding assistant, under the rules in `CLAUDE.md`
 | Number check after the answer | Text appears at once | A wrong number is marked, not blocked. The check cannot see a right number given to the wrong airport |
 | Excel files in memory for 10 minutes | No storage account, and nothing to clean up | A restart removes files early |
 | Voice through the browser, not a speech model | No extra cost, key or server code | Quality depends on the browser, and some send audio to an online service |
-| One container with an access code | Simple and cheap | No user accounts or saved chats. One replica only |
+| One container, open to anyone with the link | Simple, cheap and easy to review | No user accounts or saved chats. One replica only. A stranger can use up the 300 chats of a day |
 
 ## What is uncertain
 

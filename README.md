@@ -78,9 +78,11 @@ The app runs as one container on Azure Container Apps and calls the model with a
 azd env new <name>
 azd env set FOUNDRY_RESOURCE_GROUP <resource group>
 azd env set FOUNDRY_ACCOUNT <resource name>
-azd env set ACCESS_CODE <at least 12 characters>
+azd env set ACCESS_CODE <at least 12 characters>   # optional
 azd env set BUDGET_ALERT_EMAIL <address>   # optional
 azd up
 ```
+
+Without an access code, anyone with the link can use the app at your cost, up to 300 chats a day. To add or remove a code later, set `ACCESS_CODE` and run `azd provision`.
 
 This creates billable resources. `azd down` removes them. Check the list it shows before you confirm, because the Foundry resource may hold other work.

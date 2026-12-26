@@ -8,7 +8,7 @@
     "foundryResourceGroup": { "value": "${FOUNDRY_RESOURCE_GROUP}" },
     "foundryAccount": { "value": "${FOUNDRY_ACCOUNT}" },
     "alertEmail": { "value": "${BUDGET_ALERT_EMAIL=}" },
-    "accessCode": { "value": "${ACCESS_CODE}" },
+    "accessCode": { "value": "${ACCESS_CODE=}" },
     "image": { "value": "${SERVICE_APP_IMAGE_NAME=}" }
   }
 }

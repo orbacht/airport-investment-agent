@@ -160,10 +160,27 @@ it('the rate limiter opens again after its window', () => {
     .toEqual([true, false, true, true]);
 });
 
-it('refuses to start in production without an access code', () => {
+it('starts in production without an access code, but refuses a short one', () => {
   const env = { AZURE_OPENAI_RESOURCE: 'r', MODEL_DEPLOYMENT: 'm', NODE_ENV: 'production' };
-  expect(() => readConfig(env)).toThrow(/ACCESS_CODE/);
+  expect(readConfig(env).ACCESS_CODE).toBeUndefined();
+  expect(readConfig({ ...env, ACCESS_CODE: '' }).ACCESS_CODE).toBeUndefined();
+  expect(() => readConfig({ ...env, ACCESS_CODE: 'short' })).toThrow(/ACCESS_CODE/);
   expect(readConfig({ ...env, ACCESS_CODE: 'long-enough-code' }).PORT).toBe(8080);
+});
+
+it('answers without a code when none is set, and still limits each address', async () => {
+  const open = createApp({ model, webRoot: os.tmpdir(), data, log: () => {} });
+  await new Promise<void>((resolve) => open.listen(0, resolve));
+  const url = `http://127.0.0.1:${(open.address() as AddressInfo).port}`;
+  try {
+    expect(await (await fetch(`${url}/api/health`)).json()).toMatchObject({ accessCodeRequired: false });
+    const statuses: number[] = [];
+    for (let i = 0; i <= LIMITS.perClientPerMinute; i++) statuses.push((await fetch(`${url}/api/airports`)).status);
+    expect(statuses[0]).toBe(200);
+    expect(statuses.at(-1)).toBe(429);
+  } finally {
+    open.close();
+  }
 });
 
 describe('GET /api/airports', () => {

@@ -4,6 +4,7 @@ param tags object
 param suffix string
 param foundryAccount string
 param modelDeployment string
+@description('Empty means that anyone with the link can use the app.')
 @secure()
 param accessCode string
 param image string
@@ -80,7 +81,7 @@ resource app 'Microsoft.App/containerApps@2025-01-01' = {
         allowInsecure: false
       }
       registries: [{ server: registry.properties.loginServer, identity: identity.id }]
-      secrets: [{ name: 'access-code', value: accessCode }]
+      secrets: empty(accessCode) ? [] : [{ name: 'access-code', value: accessCode }]
     }
     template: {
       containers: [
@@ -88,12 +89,11 @@ resource app 'Microsoft.App/containerApps@2025-01-01' = {
           name: 'app'
           image: ready ? image : 'mcr.microsoft.com/dotnet/samples:aspnetapp'
           resources: { cpu: json('0.5'), memory: '1Gi' }
-          env: [
+          env: concat([
             { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }
             { name: 'AZURE_OPENAI_RESOURCE', value: foundryAccount }
             { name: 'MODEL_DEPLOYMENT', value: modelDeployment }
-            { name: 'ACCESS_CODE', secretRef: 'access-code' }
-          ]
+          ], empty(accessCode) ? [] : [{ name: 'ACCESS_CODE', secretRef: 'access-code' }])
           probes: ready ? [{ type: 'Liveness', httpGet: { path: '/api/health', port: 8080 }, periodSeconds: 30 }] : []
         }
       ]

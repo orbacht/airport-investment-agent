@@ -14,12 +14,13 @@ const Env = z
     AZURE_OPENAI_API_KEY: optional,
     /** Tells the Azure SDK which managed identity to use. */
     AZURE_CLIENT_ID: optional,
+    /** Empty means that anyone with the link can use the app. */
     ACCESS_CODE: optional,
     SNAPSHOT_PATH: z.string().default(path.join(root, 'data', 'snapshot.duckdb')),
     WEB_ROOT: z.string().default(path.join(root, 'packages', 'web', 'dist')),
   })
-  .refine((e) => e.NODE_ENV !== 'production' || (e.ACCESS_CODE?.length ?? 0) >= 12, {
-    message: 'ACCESS_CODE of at least 12 characters is required in production, because each message costs money',
+  .refine((e) => e.NODE_ENV !== 'production' || !e.ACCESS_CODE || e.ACCESS_CODE.length >= 12, {
+    message: 'ACCESS_CODE needs at least 12 characters in production. Leave it empty to open the app to everyone',
   });
 
 export type Config = z.infer<typeof Env>;
@@ -41,6 +42,6 @@ export const LIMITS = {
   /** After this many tool calls the model must answer. */
   toolCalls: 8,
   perClientPerMinute: 20,
-  /** Caps total spending even if the access code leaks. */
+  /** Caps total spending, because anyone with the link can send messages when no access code is set. */
   chatsPerDay: 300,
 } as const;

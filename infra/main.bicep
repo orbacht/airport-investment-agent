@@ -24,8 +24,9 @@ param alertEmail string = ''
 param budgetStart string = utcNow('yyyy-MM-01')
 param budgetAmount int = 70
 
+@description('Optional, at least 12 characters. Empty means that anyone with the link can use the app.')
 @secure()
-param accessCode string
+param accessCode string = ''
 
 @description('Set by azd after the first deployment. Empty means a placeholder image.')
 param image string = ''

@@ -45,7 +45,7 @@ Custom weights are a tool input, so they appear in the result. There is no other
 | Invented numbers | After each answer, code compares every number with the tool results of that turn and the user's own messages. Numbers that match neither are shown to the user as not confirmed, and counted in the log |
 | Old or forged figures | The browser sends back only text: the latest 20 messages, and after each answer a note with the airports on its card, in order. The model must call a tool again for each figure |
 | Endless tool use | At most 6 model steps. After 8 tool calls the model must answer |
-| Cost and abuse | Access code, 20 requests a minute per address, 300 chats a day, limits on message and answer length, 60-second timeout. The model deployment is limited to 50,000 tokens a minute, about 6 questions |
+| Cost and abuse | 20 requests a minute per address, 300 chats a day, limits on message and answer length, 60-second timeout. The model deployment is limited to 50,000 tokens a minute, about 6 questions. The public app has no access code, so that reviewers can open it directly. Setting `ACCESS_CODE` turns the code on again |
 | Injected instructions | Only user and assistant messages are accepted. The tools can only read public data, and text from the FAA feed is treated as data, so a successful injection gains little |
 | Unsafe output | Answers are shown as plain text, never as HTML |
 | Claims of profit | The model is told that no cost or revenue data exists, and tool results repeat it |
@@ -66,7 +66,7 @@ Custom weights are a tool input, so they appear in the result. There is no other
 - **Content:** one sheet of airports with filters, optional sheets for passengers by year, routes and long haul, and a "How to read" sheet with the method, sources and limits.
 - **Missing figures** stay empty, never zero. Airports without a score are listed last.
 - **Size:** all airports fit in the main sheet. The optional sheets take up to 30 airports.
-- **Storage:** files stay in server memory for 10 minutes and are then deleted. A download needs the access code and an id that cannot be guessed. A restart or a new deployment removes files earlier, and the page then offers to create the file again.
+- **Storage:** files stay in server memory for 10 minutes and are then deleted. A download needs an id that cannot be guessed, and the access code if one is set. A restart or a new deployment removes files earlier, and the page then offers to create the file again.
 
 One server is always on, so a first visit is fast and reports are not lost to an idle shutdown. `minReplicas` in `infra/app.bicep` controls this.
 
