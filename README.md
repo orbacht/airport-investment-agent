@@ -101,8 +101,8 @@ Without a working model, the page, ranking, map and simulator still work. Only t
 | `npm run data:check` | 28 checks on the snapshot, and rows to review |
 | `npm run data:build` | Rebuild the snapshot. The first run downloads about 2 GB and takes about an hour |
 | `npm run score:report` | Print the rankings and how firm each rank is |
-| `npm run eval` | Ask the real model the test questions and check the answers. Uses about 380,000 tokens |
-| `npm run survey` | 210 questions checked against separately calculated figures. Uses about 2.3 million tokens and 20 minutes |
+| `npm run eval` | Ask the real model the test questions and check the answers. Uses about 500,000 tokens |
+| `npm run survey` | 210 questions checked against separately calculated figures. Uses about 2.5 million tokens and 30 minutes |
 
 ## Structure
 
