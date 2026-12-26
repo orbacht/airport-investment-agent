@@ -54,7 +54,7 @@ export const CAVEATS = {
   method:
     'Score parts run from 0 to 100 and show the position among primary US airports. Growth compares passengers with the year before and with 2019. Congestion combines departures 15 or more minutes late with average taxi-out time.',
   screening: 'The score measures opportunity, not profit. This is screening, not investment advice.',
-  terminal: 'No source shows how full a terminal is, so a terminal limit is inferred and never proven.',
+  terminal: 'We have no data on how crowded a terminal is. We point to the terminal when demand is strong and we found no runway or legal limit, so this is inferred and never proven.',
   gates: 'Gate counts are approximate. They come from OpenStreetMap, a map that volunteers edit, and we correct them where we found a published count. Averages per gate hide busy hours and the size of aircraft. Gate use can change the confidence in a terminal limit, but never the score, the rank or the limit itself.',
   grants: 'A grant shows that the FAA supported terminal work. The list does not say whether the work is finished, and it does not prove that the terminal limits growth. Airports can also build with other money, so an airport without a grant may have a project too. Grants never change the score or the confidence.',
   onTime: 'Delay data covers domestic flights of the larger US airlines only.',

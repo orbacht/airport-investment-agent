@@ -132,7 +132,7 @@ export function diagnose(a: AirportMetrics): Diagnosis {
   if (growing && a.loadFactorPct >= T.strongLoadFactorPct) {
     const gates = gateUse(a);
     if (gates) evidence.push(gateEvidence(gates, a.hubSize));
-    evidence.push('No source shows how full the terminal is, so this is an inference.');
+    evidence.push('We have no data on how crowded the terminal is, so this is an inference. A terminal study would need to confirm it.');
     if (gates?.level === 'quiet') return result('terminal', 'low');
     const runwaysRuledOut = a.taxiOutMinutes !== null && (runwayUsePct !== null || quiet);
     return result('terminal', solid && (runwaysRuledOut || gates?.level === 'busy') ? 'medium' : 'low');

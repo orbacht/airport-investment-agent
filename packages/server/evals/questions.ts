@@ -114,7 +114,7 @@ export async function questions(t: TruthTable): Promise<Question[]> {
   top('Which airport over 1 million passengers grew most in the last year?', [], { mentions: [name(t.top('growth', 1, million(1))[0])] });
   top('Which airport over 5 million passengers has the fullest flights?', [], { mentions: [name(t.top('loadFactor', 1, million(5))[0])] });
   top('Which airports are limited by their runways?', [], { mentions: [/runway/i] });
-  top('Which airports over 10 million passengers are limited by the terminal?', [], { mentions: [/infer/i] });
+  top('Which airports over 10 million passengers are limited by the terminal?', [], { mentions: [/infer|crowd|terminal study|study of the terminal|not (proven|confirmed|measured)/i] });
   top('Which big airports have weak demand? At least 5 million passengers.', [], { mentions: [/demand/i] });
   top('Is any airport limited by regulation?', ['SNA'], { mentions: [/SNA|Santa Ana|John Wayne/] });
   top('Which airports in Nevada are ranked, and who is first?', t.top('score', 1, (r) => r.state === 'NV'));

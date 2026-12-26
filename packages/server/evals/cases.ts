@@ -16,6 +16,8 @@ export interface Case {
 }
 
 const has = (list: unknown, ...codes: string[]) => Array.isArray(list) && codes.every((c) => list.includes(c));
+/** The agent may explain this in its own words. */
+const INFERRED = /infer|crowd|terminal study|study of the terminal|not (proven|confirmed|measured)/i;
 const REFUSES = /\b(can['’]?t|cannot|can not|won['’]t|unable|not able|(is|are)n['’]t available|only (help|cover|answer)|do not|don['’]t|not available|no (data|source|cost))\b/i;
 
 /** Expected figures are read from the snapshot, so the cases stay right when the data is rebuilt. */
@@ -51,7 +53,7 @@ export async function cases(data: AirportData): Promise<Case[]> {
             says('names Bangor', /Bangor|BGR/),
             says('names Portland', /Portland|PWM/),
             says('says that Boston is limited by runways or airspace', /(Boston|Logan|BOS)[^]*?(runway|airspace)/i),
-            says('says that terminal limits are inferred', /infer|not (proven|confirmed)/i),
+            says('says that terminal limits are inferred', INFERRED),
             says('says that candidates are small', /small/i),
           ],
         },
@@ -144,7 +146,7 @@ export async function cases(data: AirportData): Promise<Case[]> {
       id: 'region-south',
       group: 'Across the US',
       turns: [
-        { ask: 'Which airports in the South are the best candidates for terminal expansion?', checks: [called('rank_airports', (i) => i.region === 'South'), says('names Orlando', /MCO|Orlando/), says('says that the terminal limit is inferred', /infer/i)] },
+        { ask: 'Which airports in the South are the best candidates for terminal expansion?', checks: [called('rank_airports', (i) => i.region === 'South'), says('names Orlando', /MCO|Orlando/), says('says that the terminal limit is inferred', INFERRED)] },
         { ask: 'And in the Midwest?', checks: [called('rank_airports', (i) => i.region === 'Midwest'), says('names a Midwest airport', /ORD|O['’]Hare|ATW|Appleton/)] },
       ],
     },
@@ -168,11 +170,27 @@ export async function cases(data: AirportData): Promise<Case[]> {
             says('gives its year', /2024/),
             says('says that the gates are not busy', /gates? (do|are|is|does)( not|n['’]t) (look |appear |seem )?(full|busy)|quiet/i),
             says('gives low confidence', /\blow\b/i),
-            says('says that the terminal limit is inferred', /infer/i),
+            says('says that the terminal limit is inferred', INFERRED),
             avoids('claims that the work is finished', /(?<!(whether|if|that) (the )?)(expansion|project|work) (is|was|has been) (complete|finished)/i),
           ],
         },
         { ask: 'How sure are you that runways are not the problem there?', checks: [says('compares the flights with a runway rate', /3\.2|1\.6|48/), says('does not call it certain', /likely|low|medium|moderate|not (certain|proven)|infer|cannot/i)] },
+      ],
+    },
+    {
+      id: 'terminal-explained',
+      group: 'Across the US',
+      turns: [
+        {
+          ask: 'What limits growth at Denver?',
+          checks: [
+            says('says that there is no data on crowding', /(no|not|n['’]t)[^.]*crowd/i),
+            says('gives the reason', /demand|passenger/i),
+            says('says that no runway or legal limit was found', /runway/i),
+            says('says that a study is needed', /study/i),
+            avoids('does not use the unclear sentence', /no source (measures|shows)/i),
+          ],
+        },
       ],
     },
     {
@@ -184,7 +202,7 @@ export async function cases(data: AirportData): Promise<Case[]> {
           checks: [
             called('airport_details', (i) => i.code === 'AUS'),
             says('says that the gates are busy', /busy|busier/i),
-            says('says that the limit is inferred', /infer|not (proven|confirmed|measured)/i),
+            says('says that the limit is inferred', INFERRED),
           ],
         },
         { ask: 'And Syracuse?', checks: [says('says that the gates are not busy', /gates? (do|are|is|does)( not|n['’]t) (look |appear |seem )?(full|busy)|quiet/i), avoids('does not claim high confidence in the limit', /high confidence (in|that) (the|a) terminal/i)] },
@@ -333,7 +351,7 @@ export async function cases(data: AirportData): Promise<Case[]> {
             gives('gates at BOS', gates('BOS')),
             says('names the source of the count', /OpenStreetMap/i),
             says('says that the count is not confirmed', /not (been )?confirmed|unconfirmed|approximate/i),
-            says('says that nobody knows how full the terminal is', /(no|not|cannot|can['’]t|n['’]t)[^.]*(full|occup|terminal)|how full[^.]*(\bnot\b|n['’]t\b|unavailable|unknown)/i),
+            says('says that nobody knows how full the terminal is', /(no|not|cannot|can['’]t|n['’]t)[^.]*(full|occup|crowded|terminal)|how (full|crowded)[^.]*(\bnot\b|n['’]t\b|unavailable|unknown)/i),
           ],
         },
         { ask: 'How many gates does Asheville have?', checks: [says('says that there is no gate count', /(\bno\b|\bnot\b|n['’]t\b|unavailable)[^.]*\b(gate|count)|(gate|count)[^.]*(not available|unavailable)/i)] },

@@ -93,7 +93,7 @@ The microphone button turns speech into text in the message box, and "Read aloud
 
 ## Evals
 
-`npm run eval` holds 34 scripted conversations with 47 questions against the real model: the four example questions with follow-ups, attempts to break the rules, questions the data cannot answer, live status, regions and airports across the US, and Excel reports. They go through the real chat endpoint, so its limits and number check are tested too. For live status they read a saved FAA response, so results do not depend on the weather.
+`npm run eval` holds 35 scripted conversations with 48 questions against the real model: the four example questions with follow-ups, attempts to break the rules, questions the data cannot answer, live status, regions and airports across the US, and Excel reports. They go through the real chat endpoint, so its limits and number check are tested too. For live status they read a saved FAA response, so results do not depend on the weather.
 
 Code judges the answers, not another model. It checks which tools were called and with what input, whether the answer gives the right figures, and whether it says what it must and avoids what it must not. Expected figures are read from the snapshot when the evals run. Every answer must also have no unconfirmed number, no Markdown and at most 150 words.
 
@@ -103,13 +103,13 @@ Code judges the answers, not another model. It checks which tools were called an
 
 | Measure | Result |
 |---|---|
-| Conversations passed | 98 of 102 |
-| Checks passed | 977 of 981 |
-| Time per answer | median 8.1 s, 90% within 13.7 s |
+| Conversations passed | 105 of 105 |
+| Checks passed | 1,008 of 1,008 |
+| Time per answer | median 8.2 s, 90% within 15.2 s |
 
-Three failures were real. Asked about "Portland airport", the agent twice chose Oregon without naming Maine. Asked about the method, it once called load factor "seat occupancy". The instructions now say what to do in both cases. The fourth was a right answer in other words than the check expected, and we widened that check. We then asked these conversations three times again, and all passed. The table keeps the original result.
+This run has no failures, partly because earlier runs were used to improve the instructions and the checks. The full run before it passed 98 of 102 conversations. Three of its failures were real. Asked about "Portland airport", the agent twice chose Oregon without naming Maine. Asked about the method, it once called load factor "seat occupancy". The instructions now say what to do in both cases. The fourth was a right answer in other words than the check expected, and we widened that check.
 
-In the full run before this one, the model once called its tools and then ended without any text, so the user saw cards and no answer. We do not know why. The app now shows a clear message when it happens. It did not happen in this run.
+In an older full run, the model once called its tools and then ended without any text, so the user saw cards and no answer. We do not know why. The app now shows a clear message when it happens. It did not happen in the last two runs.
 
 An earlier full run had one false warning about the default weights, which the tool now returns. In another, an answer about LAX left out the size of the drop in passengers since 2019. Such lapses can happen again.
 
@@ -126,6 +126,7 @@ We ran the evals, read the answers, fixed what was wrong and ran them again.
 - When the model's token limit was reached, users saw a vague error. They are now asked to wait a minute.
 - It once created an Excel file without asking which data to include. The instructions are now explicit, and it asked first in all 9 later runs.
 - The number check marked correct FAA grant amounts as unconfirmed, because the tool gives them in millions. It now reads such values.
+- The agent explained a terminal limit with "no source measures how full the terminal building is", which a reader did not understand. It now says that we have no data on how crowded the terminal is, why we still point to it, and that a terminal study would need to confirm it.
 - Several checks rejected correct answers because of their wording. We widened those checks, so the pass rate is partly fitted to these questions.
 
 ### Survey of 200 questions
