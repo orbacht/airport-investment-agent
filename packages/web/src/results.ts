@@ -43,6 +43,33 @@ export function cardsOf(m: AgentMessage): Card[] {
   return [...cards.values()].slice(-MAX_CARDS);
 }
 
+/** Recent messages sent with each question. The server accepts at most 40, so a long chat must be cut. */
+export const HISTORY_MESSAGES = 20;
+
+/**
+ * The airports the user saw, in card order. Only text goes back to the server, and the text often
+ * leaves some of them out, so without this "the third one" could mean the wrong airport.
+ */
+export function cardNote(m: AgentMessage): string | null {
+  const lists = cardsOf(m).flatMap(({ result: { data } }) =>
+    'airports' in data && Array.isArray(data.airports) ? [data.airports.map((a, i) => `${i + 1}. ${a.code}`).join(', ')] : 'code' in data ? [data.code] : [],
+  );
+  return lists.length > 0 ? `[Card shown: ${lists.join('; ')}]` : null;
+}
+
+/** What the server needs for the next answer: recent text, starting with a question. */
+export function historyOf(messages: readonly AgentMessage[]) {
+  const recent = messages
+    .map((m) => {
+      const texts = m.parts.flatMap((p) => (p.type === 'text' && p.text ? [p.text] : []));
+      const note = m.role === 'assistant' && texts.length > 0 ? cardNote(m) : null;
+      return { role: m.role, parts: [...texts, ...(note ? [note] : [])].map((text) => ({ type: 'text' as const, text })) };
+    })
+    .filter((m) => m.parts.length > 0)
+    .slice(-HISTORY_MESSAGES);
+  return recent.slice(Math.max(0, recent.findIndex((m) => m.role === 'user')));
+}
+
 /** Next questions, built by fixed rules from the last card. */
 export function followUps(cards: readonly Card[]): string[] {
   const card = cards.at(-1);

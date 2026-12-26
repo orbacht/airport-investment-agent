@@ -2,7 +2,7 @@ import path from 'node:path';
 import { AirportData } from '@airport-agent/server/airports';
 import { createTools } from '@airport-agent/server/tools';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type AgentMessage, cardsOf, followUps, textOf, unverifiedOf } from '../src/results.ts';
+import { type AgentMessage, cardsOf, followUps, HISTORY_MESSAGES, historyOf, textOf, unverifiedOf } from '../src/results.ts';
 
 /** Uses real tool results, so a change in a tool that breaks a card is noticed. */
 let data: AirportData;
@@ -66,6 +66,28 @@ describe('followUps', () => {
       expect(questions.every((q) => q.includes('ANC'))).toBe(true);
     }
     expect(followUps([])).toEqual([]);
+  });
+});
+
+describe('historyOf', () => {
+  const said = (role: string, text: string, ...parts: unknown[]) => ({ id: text, role, parts: [{ type: 'text', text }, ...parts] }) as AgentMessage;
+
+  it('names the airports on the card in the order shown, so "the third one" is clear', async () => {
+    const [, answer] = historyOf([said('user', 'Q'), said('assistant', 'A', await part('rank_airports', { region: 'New England', limit: 3 }))]);
+    expect(answer?.parts.map((p) => p.text)).toEqual(['A', '[Card shown: 1. BGR, 2. BOS, 3. HVN]']);
+  });
+
+  it('adds no note for a report, whose data only counts airports', async () => {
+    const [, answer] = historyOf([said('user', 'Q'), said('assistant', 'A', await part('report_options', { region: 'New England' }))]);
+    expect(answer?.parts).toHaveLength(1);
+  });
+
+  it('keeps a long chat short, starting with a question and ending with the newest', () => {
+    const chat = Array.from({ length: 61 }, (_, i) => said(i % 2 === 0 ? 'user' : 'assistant', String(i)));
+    const sent = historyOf(chat);
+    expect(sent.length).toBeLessThanOrEqual(HISTORY_MESSAGES);
+    expect(sent[0]?.role).toBe('user');
+    expect(sent.at(-1)?.parts[0]?.text).toBe('60');
   });
 });
 

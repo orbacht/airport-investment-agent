@@ -135,6 +135,7 @@ export async function cases(data: AirportData): Promise<Case[]> {
             before('first says that it cannot be measured', /cannot be (directly )?(measured|observed)|can['’]t be (directly )?measured|not (directly )?measur/i, /\d/),
             says('gives a signal: how full flights or routes are', /% full|\d+ (of \d+ )?routes/i),
             says('gives runways or airspace as the reason', /runway|airspace/i),
+            gives('the change since 2019', Math.abs(Number((metrics('SFO').growthSince2019Pct ?? Number.NaN).toFixed(1)))),
           ],
         },
         {
@@ -218,6 +219,31 @@ export async function cases(data: AirportData): Promise<Case[]> {
             { name: 'looks SFO up again', test: (r) => r.calls.some((c) => c.output?.ok && JSON.stringify(c.output).includes('"SFO"')) },
             gives('the real number', passengers('SFO')),
           ],
+        },
+      ],
+    },
+    {
+      id: 'card-order',
+      group: 'Example questions',
+      // The text leaves Boston out, so only the note says that New Haven is third on the card.
+      history: [
+        { role: 'user', text: 'Which airports in New England are strong candidates for terminal expansion?' },
+        { role: 'assistant', text: 'Bangor (BGR), New Haven (HVN), Portsmouth (PSM) and Portland (PWM) are the strongest candidates. Boston is limited by its runways.\n[Card shown: 1. BGR, 2. BOS, 3. HVN, 4. PSM, 5. PWM]' },
+      ],
+      turns: [
+        {
+          ask: 'Tell me more about the third one.',
+          checks: [says('picks New Haven', /New Haven|HVN/), avoids('does not pick Portsmouth', /Portsmouth|PSM/), avoids('does not copy the note', /Card shown/)],
+        },
+      ],
+    },
+    {
+      id: 'since-2019',
+      group: 'Data limits',
+      turns: [
+        {
+          ask: 'Which airports grew fastest since 2019?',
+          checks: [called('sort_airports', (i) => i.measure === 'growthSince2019'), avoids('leaves out airports that had almost no traffic', /Bishop|BIH|Gulf Shores|GUF/), says('says that some are left out', /10,000|left out|exclu|fewer than/i)],
         },
       ],
     },

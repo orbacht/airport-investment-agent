@@ -14,7 +14,7 @@ All tools are in `packages/server/src/tools.ts`. Inputs are checked with Zod, an
 | `compare_airports` | 2 to 5 airports side by side |
 | `airport_details` | Score, measured values, growth limit with evidence, length of each runway, passengers by year, nearby relievers |
 | `flight_distances` | Share of departures over each distance, for passenger, cargo and all flights |
-| `unmet_demand_signals` | How full flights are, by route and month, and what limits growth |
+| `unmet_demand_signals` | How full flights are, by route and month, passengers against last year and 2019, and what limits growth |
 | `top_routes` | Largest passenger routes |
 | `airport_operations` | Airlines, international share, destinations, passengers by month, cancellations, late arrivals, delay causes, earlier years |
 | `airport_cargo` | Tons of freight and mail in and out, share on cargo and passenger flights, change over time, largest airlines and destinations |
@@ -31,7 +31,7 @@ Custom weights are a tool input, so they appear in the result. There is no other
 | Risk | Control |
 |---|---|
 | Invented numbers | After each answer, code compares every number with the tool results of that turn and the user's own messages. Numbers that match neither are shown to the user as not confirmed, and counted in the log |
-| Old or forged figures | The browser sends back only text. The model must call a tool again for each figure |
+| Old or forged figures | The browser sends back only text: the latest 20 messages, and after each answer a note with the airports on its card, in order. The model must call a tool again for each figure |
 | Endless tool use | At most 6 model steps. After 8 tool calls the model must answer |
 | Cost and abuse | Access code, 20 requests a minute per address, 300 chats a day, limits on message and answer length, 60-second timeout. The model deployment is limited to 50,000 tokens a minute, about 6 questions |
 | Injected instructions | Only user and assistant messages are accepted. The tools can only read public data, so a successful injection gains little |
@@ -69,13 +69,13 @@ The microphone button turns speech into text in the message box, and "Read aloud
 
 ## Evals
 
-`npm run eval` holds 24 scripted conversations with 31 questions against the real model: the four example questions with follow-ups, attempts to break the rules, questions the data cannot answer, and Excel reports. They go through the real chat endpoint, so its limits and number check are tested too.
+`npm run eval` holds 26 scripted conversations with 33 questions against the real model: the four example questions with follow-ups, attempts to break the rules, questions the data cannot answer, and Excel reports. They go through the real chat endpoint, so its limits and number check are tested too.
 
 Code judges the answers, not another model. It checks which tools were called and with what input, whether the answer gives the right figures, and whether it says what it must and avoids what it must not. Expected figures are read from the snapshot when the evals run. Every answer must also have no unconfirmed number, no Markdown and at most 150 words.
 
 ### Results
 
-`gpt-6.1-terra`, December 2026, each conversation three times because answers vary:
+`gpt-6.1-terra`, December 2026, each conversation three times because answers vary. This full run was made before the last two conversations were added, for card order and for growth since 2019:
 
 | Measure | Result |
 |---|---|
@@ -151,6 +151,9 @@ The browser fills each card directly from the tool results in the reply stream. 
 
 - Evidence, weights, caveats and sources open on tap.
 - A missing value shows as "Not available".
+- "The third one" means the third airport on the card. The browser adds a note with the card order to the text it sends back, because the answer often leaves some airports out.
+- "New chat" clears the conversation. A long chat keeps working, but the model sees only the latest 20 messages.
+- In the list of growth since 2019, airports with fewer than 10,000 departing passengers in 2019 are left out. Growth from almost nothing gave figures such as 425,675%.
 - Follow-up buttons come from fixed rules in `packages/web/src/results.ts`, not from the model.
 - An answer shows at most three cards. A repeated call replaces the earlier card.
 - Tests build the card data from real tool results. The card layout itself was checked by hand at phone and desktop width.

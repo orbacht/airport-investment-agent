@@ -6,7 +6,7 @@ import { GuideContext } from './Guide.tsx';
 import { Panel } from './panel/Panel.tsx';
 import type { PanelState } from './panel/usePanelData.ts';
 import type { CardActions } from './reportCards.tsx';
-import { type AgentMessage, cardsOf, followUps, textOf, unverifiedOf } from './results.ts';
+import { type AgentMessage, cardsOf, followUps, historyOf, textOf, unverifiedOf } from './results.ts';
 import { BUTTON, PRIMARY } from './shared.tsx';
 import { canListen, canSpeak, spokenParts, useDictation, useSpeaker } from './voice.ts';
 
@@ -32,11 +32,7 @@ export function Chat({ code, onBadCode, panel }: { code: string; onBadCode: () =
         headers: code ? { 'x-access-code': code } : {},
         // Only text goes back to the server. It ignores tool results from the browser anyway.
         prepareSendMessagesRequest: ({ messages }) => ({
-          body: {
-            messages: messages
-              .map((m) => ({ role: m.role, parts: m.parts.filter((p) => p.type === 'text') }))
-              .filter((m) => m.parts.length > 0),
-          },
+          body: { messages: historyOf(messages) },
         }),
         fetch: async (input, init) => {
           const response = await fetch(input, init);
@@ -46,7 +42,7 @@ export function Chat({ code, onBadCode, panel }: { code: string; onBadCode: () =
       }),
     [code, onBadCode],
   );
-  const { messages, sendMessage, status, stop, error } = useChat<AgentMessage>({ transport });
+  const { messages, sendMessage, setMessages, status, stop, error, clearError } = useChat<AgentMessage>({ transport });
   const [input, setInput] = useState('');
   const [panelOpen, setPanelOpen] = useState(false);
   const openGuide = use(GuideContext);
@@ -67,6 +63,11 @@ export function Chat({ code, onBadCode, panel }: { code: string; onBadCode: () =
     dictation.cancel();
     speaker.stop();
     void sendMessage({ text });
+  };
+  const startOver = () => {
+    speaker.stop();
+    clearError();
+    setMessages([]);
   };
   const actions: CardActions = { code, busy, onAsk: ask };
   const submit = (e: FormEvent) => {
@@ -119,8 +120,9 @@ export function Chat({ code, onBadCode, panel }: { code: string; onBadCode: () =
         )}
         {error && <p role="alert" className="text-sm text-danger">{errorText(error)}</p>}
       </main>
-      <div className="border-t border-line pt-3 lg:hidden">
-        <button type="button" onClick={() => setPanelOpen(true)} className={`${BUTTON} w-full`}>
+      <div className={`mx-auto flex w-full max-w-3xl gap-2 border-t border-line pt-3 ${messages.length === 0 ? 'lg:hidden' : 'lg:border-0 lg:pt-0'}`}>
+        {messages.length > 0 && <button type="button" disabled={busy} onClick={startOver} className={BUTTON}>New chat</button>}
+        <button type="button" onClick={() => setPanelOpen(true)} className={`${BUTTON} flex-1 lg:hidden`}>
           Open ranking, map and what-if
         </button>
       </div>
