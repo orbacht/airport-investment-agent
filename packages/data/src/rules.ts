@@ -70,6 +70,8 @@ export const ROUTES_SQL = `
     sum(departures_performed)::INTEGER AS departures_performed,
     sum(seats)::INTEGER AS seats,
     sum(passengers)::INTEGER AS passengers,
+    sum(freight)::INTEGER AS freight_lb,
+    sum(mail)::INTEGER AS mail_lb,
     nullif(max(distance), 0)::INTEGER AS distance,
     CASE WHEN bool_or(flagged) THEN 'flagged' ELSE 'ok' END::quality_flag AS quality_flag,
     CASE WHEN bool_or(flagged) THEN '${LOW_SEATS_REASON}' END AS quality_reason

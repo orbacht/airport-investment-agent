@@ -48,7 +48,7 @@ export const CHECKS: Check[] = [
     name: 'No negative route values',
     level: 'error',
     sql: `SELECT origin, destination, year, month, carrier FROM routes_monthly
-      WHERE departures_performed <= 0 OR seats < 0 OR passengers < 0 OR departures_scheduled < 0 OR distance <= 0`,
+      WHERE departures_performed <= 0 OR seats < 0 OR passengers < 0 OR departures_scheduled < 0 OR distance <= 0 OR freight_lb < 0 OR mail_lb < 0`,
   },
   {
     name: 'No impossible on-time values',
@@ -68,6 +68,15 @@ export const CHECKS: Check[] = [
         UNION SELECT 'ontime', airport FROM ontime_monthly UNION SELECT 'gaps', airport FROM coverage_gaps
         UNION SELECT 'capacity', airport FROM capacity_profiles
       ) WHERE code NOT IN (SELECT code FROM airports)`,
+  },
+  {
+    name: 'Every route has a cargo weight, and runway lengths are positive and agree with the airport',
+    level: 'error',
+    sql: `SELECT 'weight' AS problem, origin AS airport FROM routes_monthly WHERE freight_lb IS NULL OR mail_lb IS NULL
+      UNION ALL SELECT 'length', airport FROM runways WHERE length_ft IS NULL OR length_ft <= 0
+      UNION ALL SELECT 'summary', a.code FROM airports a LEFT JOIN (
+          SELECT airport, count(*) AS n, max(length_ft) AS longest FROM runways GROUP BY 1) r ON r.airport = a.code
+        WHERE a.runway_count IS DISTINCT FROM r.n OR a.longest_runway_ft IS DISTINCT FROM r.longest`,
   },
   {
     name: 'Every route carrier has a name',
@@ -129,6 +138,13 @@ export const CHECKS: Check[] = [
     level: 'warn',
     sql: `SELECT origin, destination, year, month, carrier, seats, passengers FROM routes_monthly
       WHERE flight_type = 'passenger' AND passengers > seats ORDER BY passengers - seats DESC`,
+  },
+  {
+    // The limit is our judgment, a little above what the largest common freighters carry.
+    name: 'More than 310,000 pounds of cargo per departure',
+    level: 'warn',
+    sql: `SELECT origin, destination, year, month, carrier, departures_performed, freight_lb + mail_lb AS pounds FROM routes_monthly
+      WHERE freight_lb + mail_lb > 310000.0 * departures_performed ORDER BY (freight_lb + mail_lb) / departures_performed DESC`,
   },
   {
     name: 'Tier 1 and 2 airports without routes in the comparison months',

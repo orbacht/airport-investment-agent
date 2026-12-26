@@ -13,6 +13,8 @@ interface Row {
   scheduled?: number;
   seats?: number;
   passengers?: number;
+  freight?: number;
+  mail?: number;
   distance?: number;
   origin?: number;
   dest?: number;
@@ -27,7 +29,7 @@ async function add(...list: Row[]): Promise<void> {
   const values = list.map((r) => {
     const dep = r.departures ?? 30;
     const seats = r.seats ?? dep * 180;
-    return `(${r.scheduled ?? dep}, ${dep}, ${seats}, ${r.passengers ?? Math.round(seats * 0.8)}, ${r.distance ?? 1000},
+    return `(${r.scheduled ?? dep}, ${dep}, ${seats}, ${r.passengers ?? Math.round(seats * 0.8)}, ${r.freight ?? 0}, ${r.mail ?? 0}, ${r.distance ?? 1000},
       '${r.carrier ?? 'XX'}', ${r.origin ?? 1}, ${r.dest ?? 2}, ${r.type ?? 838}, ${r.config ?? 1},
       ${r.year ?? 2026}, ${r.month ?? 1}, '${r.cls ?? 'F'}', '${r.source ?? 'DU'}')`;
   });
@@ -54,7 +56,7 @@ beforeEach(async () => {
     CREATE TYPE flight_type AS ENUM ('passenger', 'cargo', 'other');
     CREATE TYPE quality_flag AS ENUM ('ok', 'flagged');
     CREATE TABLE t100 (departures_scheduled DOUBLE, departures_performed DOUBLE, seats DOUBLE, passengers DOUBLE,
-      distance DOUBLE, carrier VARCHAR, origin_id INTEGER, dest_id INTEGER, aircraft_type INTEGER,
+      freight DOUBLE, mail DOUBLE, distance DOUBLE, carrier VARCHAR, origin_id INTEGER, dest_id INTEGER, aircraft_type INTEGER,
       aircraft_config INTEGER, year INTEGER, month INTEGER, class VARCHAR, data_source VARCHAR);
     CREATE TABLE bts_airport (airport_id INTEGER, code VARCHAR, is_us BOOLEAN);
     INSERT INTO bts_airport VALUES (1, 'AAA', true), (2, 'BBB', false), (3, 'CCC', true);
@@ -122,6 +124,12 @@ describe('routes', () => {
     await run();
     const out = await rows(db, 'SELECT month, departures_performed, seats, passengers FROM routes_monthly');
     expect(out).toEqual([{ month: 1, departures_performed: 40, seats: 6400, passengers: 5220 }]);
+  });
+
+  it('adds up freight and mail separately', async () => {
+    await add({ freight: 1000, mail: 50 }, { type: 612, freight: 500 });
+    await run();
+    expect(await rows(db, 'SELECT freight_lb, mail_lb FROM routes_monthly')).toEqual([{ freight_lb: 1500, mail_lb: 50 }]);
   });
 
   it('stores missing schedules and distances as NULL, not zero', async () => {

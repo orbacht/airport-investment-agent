@@ -18,7 +18,7 @@ const US_TERRITORIES = "('PR', 'VI', 'GU', 'AS', 'MP')";
 
 async function loadT100(db: DuckDBConnection): Promise<void> {
   await db.run(`CREATE TABLE t100 (
-    departures_scheduled DOUBLE, departures_performed DOUBLE, seats DOUBLE, passengers DOUBLE,
+    departures_scheduled DOUBLE, departures_performed DOUBLE, seats DOUBLE, passengers DOUBLE, freight DOUBLE, mail DOUBLE,
     distance DOUBLE, carrier VARCHAR, carrier_name VARCHAR,
     origin_id INTEGER, origin_code VARCHAR, origin_city VARCHAR, origin_state VARCHAR, origin_country VARCHAR,
     dest_id INTEGER, dest_code VARCHAR, dest_city VARCHAR, dest_state VARCHAR, dest_country VARCHAR,
@@ -28,7 +28,7 @@ async function loadT100(db: DuckDBConnection): Promise<void> {
     await extractCsv(files.t100(year), csv);
     // Namibia's country code is NA, so only an empty field may become NULL.
     await db.run(`INSERT INTO t100 SELECT
-      DEPARTURES_SCHEDULED::DOUBLE, DEPARTURES_PERFORMED::DOUBLE, SEATS::DOUBLE, PASSENGERS::DOUBLE,
+      DEPARTURES_SCHEDULED::DOUBLE, DEPARTURES_PERFORMED::DOUBLE, SEATS::DOUBLE, PASSENGERS::DOUBLE, FREIGHT::DOUBLE, MAIL::DOUBLE,
       DISTANCE::DOUBLE, UNIQUE_CARRIER, UNIQUE_CARRIER_NAME,
       ORIGIN_AIRPORT_ID::INT, ORIGIN, ORIGIN_CITY_NAME, ORIGIN_STATE_ABR, ORIGIN_COUNTRY,
       DEST_AIRPORT_ID::INT, DEST, DEST_CITY_NAME, DEST_STATE_ABR, DEST_COUNTRY,
@@ -75,9 +75,10 @@ async function loadFaaAndOurAirports(db: DuckDBConnection): Promise<void> {
       municipality AS city, iata_code AS iata, local_code AS lid
     FROM read_csv(${lit(files.ourAirports)}, header = true, all_varchar = true, nullstr = '')
     WHERE type <> 'closed'`);
-  await db.run(`CREATE TABLE runways AS
-    SELECT ARPT_ID AS lid, count(*)::SMALLINT AS runway_count
-    FROM read_json(${lit(files.ntadRunways)}) WHERE RWY_ID NOT LIKE 'H%' GROUP BY 1`);
+  // RWY_LEN is the physical length in feet, according to the NTAD data dictionary.
+  await db.run(`CREATE TABLE runway_list AS
+    SELECT ARPT_ID AS lid, RWY_ID AS runway, RWY_LEN::INTEGER AS length_ft
+    FROM read_json(${lit(files.ntadRunways)}) WHERE RWY_ID NOT LIKE 'H%'`);
 }
 
 async function linkCodes(db: DuckDBConnection): Promise<void> {
@@ -133,19 +134,23 @@ const AIRPORTS_SQL = `
     CASE WHEN bts_state IS NULL OR bts_state = 'TT' THEN o.state ELSE bts_state END AS state,
     'US' AS country, true AS is_us, o.lat, o.lon,
     CASE hub_code WHEN 'L' THEN 'large' WHEN 'M' THEN 'medium' WHEN 'S' THEN 'small' WHEN 'N' THEN 'nonhub' END AS hub_size,
-    r.runway_count, enplanements AS boardings,
+    r.runway_count, r.longest_runway_ft, enplanements AS boardings,
     CASE WHEN enplanements IS NOT NULL THEN 2025 END::SMALLINT AS boardings_year,
     service_level, (${TIER_SQL})::TINYINT AS tier
-  FROM us LEFT JOIN us_oa o ON o.lid = us.faa_code LEFT JOIN runways r ON r.lid = us.faa_code
+  FROM us LEFT JOIN us_oa o ON o.lid = us.faa_code LEFT JOIN (
+    SELECT lid, count(*)::SMALLINT AS runway_count, max(length_ft) AS longest_runway_ft FROM runway_list GROUP BY 1
+  ) r ON r.lid = us.faa_code
   UNION ALL
   SELECT b.code, NULL, b.airport_id, coalesce(o.name, b.city), regexp_replace(b.city, ', [^,]*$', ''), NULL,
-    b.country, false, o.lat, o.lon, NULL, NULL, NULL, NULL, NULL, NULL
+    b.country, false, o.lat, o.lon, NULL, NULL, NULL, NULL, NULL, NULL, NULL
   FROM bts_airport b
   LEFT JOIN (SELECT * FROM oa WHERE iata IS NOT NULL
              QUALIFY row_number() OVER (PARTITION BY iata, iso_country ORDER BY ident) = 1) o
     ON o.iata = b.code AND o.iso_country = b.country
   WHERE NOT b.is_us
   ORDER BY code;
+  CREATE TABLE runways AS
+  SELECT a.code AS airport, r.runway, r.length_ft FROM runway_list r JOIN airports a ON a.faa_code = r.lid ORDER BY ALL;
   CREATE TABLE airport_codes AS
   SELECT b.code AS airport, 'bts' AS code_system, c.bts_code AS code, c.first_seen, c.last_seen, NULL::VARCHAR AS match_method
   FROM bts_codes c JOIN bts_airport b USING (airport_id)
@@ -188,7 +193,7 @@ async function loadSources(db: DuckDBConnection): Promise<void> {
     m ? `${m.year}-${String(m.month).padStart(2, '0')}` : null;
   const list = [
     { name: 'BTS T-100 Segment (All Carriers)', url: T100_FORM_URL, file: files.t100(2026), start: month(t100Months[0]), end: month(t100Months.at(-1)),
-      caveats: 'Reported by carriers; some months are missing. 2020 and 2021 are not loaded. Foreign carriers do not report scheduled departures.' },
+      caveats: 'Reported by carriers; some months are missing. 2020 and 2021 are not loaded. Freight and mail are in pounds. Foreign carriers do not report scheduled departures.' },
     { name: 'BTS Airline On-Time Performance', url: 'https://www.transtats.bts.gov/Tables.asp?QO_VQ=EFD', file: files.ontime(ontimeMonths.at(-1)!), start: month(ontimeMonths[0]), end: month(ontimeMonths.at(-1)),
       caveats: 'Domestic flights of the larger US airlines only. Delay causes cover flights arriving 15 or more minutes late.' },
     { name: 'BTS T-100 airport summary (public API)', url: BTS_API_URL, file: files.btsSummary, start: '2019-01', end: '2026-08',
@@ -198,7 +203,7 @@ async function loadSources(db: DuckDBConnection): Promise<void> {
     { name: 'FAA passenger boardings, calendar year 2025', url: urls.enplanements, file: files.enplanements, start: '2025-01', end: '2025-12', caveats: null },
     { name: 'OurAirports', url: urls.ourAirports, file: files.ourAirports, start: null, end: null,
       caveats: 'Community-maintained. Used for coordinates, names and matching IATA codes to FAA codes.' },
-    { name: 'NTAD Runways (public API)', url: NTAD_RUNWAYS_URL, file: files.ntadRunways, start: null, end: null, caveats: 'US runway counts, excluding helipads.' },
+    { name: 'NTAD Runways (public API)', url: NTAD_RUNWAYS_URL, file: files.ntadRunways, start: null, end: null, caveats: 'US runway counts and physical lengths in feet, excluding helipads.' },
   ];
   await db.run('CREATE TABLE sources (name VARCHAR, url VARCHAR, retrieved_at TIMESTAMPTZ, period_start VARCHAR, period_end VARCHAR, caveats VARCHAR)');
   for (const s of list) {
@@ -211,7 +216,7 @@ async function loadSources(db: DuckDBConnection): Promise<void> {
 }
 
 const OUTPUT = [
-  'airports', 'airport_codes', 'carriers', 'routes_monthly', 'coverage_gaps', 'ontime_monthly',
+  'airports', 'airport_codes', 'runways', 'carriers', 'routes_monthly', 'coverage_gaps', 'ontime_monthly',
   'capacity_profiles', 'period_caveats', 'bts_airport_summary', 'sources',
 ];
 

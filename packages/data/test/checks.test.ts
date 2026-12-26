@@ -13,7 +13,7 @@ const failing = async () => (await runChecks(db, errors)).filter((r) => r.count 
 beforeEach(async () => {
   db = await (await DuckDBInstance.create(':memory:')).connect();
   await db.run(`ATTACH ${lit(paths.snapshot)} AS snap (READ_ONLY)`);
-  for (const t of ['airports', 'carriers', 'coverage_gaps', 'capacity_profiles']) {
+  for (const t of ['airports', 'runways', 'carriers', 'coverage_gaps', 'capacity_profiles']) {
     await db.run(`CREATE TABLE ${t} AS SELECT * FROM snap.${t}`);
   }
   for (const t of ['routes_monthly', 'ontime_monthly']) {
@@ -38,6 +38,7 @@ it.each([
   ['a missing key airport month', "DELETE FROM routes_monthly WHERE origin = 'SNA' AND month = 3", 'Key airports'],
   ['an empty New England state', "DELETE FROM routes_monthly WHERE origin IN (SELECT code FROM airports WHERE state = 'VT')", 'Every New England state'],
   ['a flagged row without a gap entry', "DELETE FROM coverage_gaps WHERE reason = 'flagged_row'", 'Clean view leaves out'],
+  ['a runway without a length', "UPDATE runways SET length_ft = 0 WHERE airport = 'LAX'", 'Every route has a cargo weight'],
   ['a wrong tier', "UPDATE airports SET tier = 2 WHERE code = 'BOS'", 'Tier agrees'],
 ])('fails on %s', async (_label, damage, expected) => {
   await db.run(damage);
