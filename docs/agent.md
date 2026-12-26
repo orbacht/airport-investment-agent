@@ -75,15 +75,15 @@ Code judges the answers, not another model. It checks which tools were called an
 
 ### Results
 
-`gpt-6.1-terra`, December 2026, each conversation three times because answers vary. This full run was made before the last two conversations were added, for card order and for growth since 2019:
+`gpt-6.1-terra`, December 2026, each conversation three times because answers vary:
 
 | Measure | Result |
 |---|---|
-| Conversations passed | 70 of 72 |
-| Checks passed | 634 of 636 |
-| Time per answer | Median 4.2 s, 90% within 9.2 s |
+| Conversations passed | 77 of 78 |
+| Checks passed | 680 of 681 |
+| Time per answer | Median 4.1 s, 90% within 10.2 s |
 
-In both failures the conclusion was right. One of three answers about expanding the LAX terminal said that traffic is below 2019 but left out the figure, which has also happened in earlier runs. One answer about the method called load factor "seat occupancy", which the check does not accept. An earlier run had one more real lapse that can happen again: "Portland airport" was once read as Oregon without asking.
+The one failure was a false warning. The answer said that the growth weight went "from 30 to 60". Both are right, but the tool result holds only the new weights, so the number check marked 30 as not confirmed. Earlier full runs had three lapses that can happen again: an answer about LAX left out the size of the drop in passengers since 2019, an answer about the method called load factor "seat occupancy", and "Portland airport" was once read as Oregon without asking.
 
 The [report](../packages/server/evals/results/gpt-6.1-terra.md) has the questions, tool calls and answers in full.
 
@@ -122,7 +122,9 @@ What we fixed:
 
 Later we loaded cargo weight and runway length. Two questions moved from "not in the data" to answerable, and ten new ones were added. In a third full run all 210 answers were correct, 21 of them a correct "not available". The patterns flagged two answers about full flights that left out the airport's average; both were right. A trial run of the new questions had one false "not available", the share of cargo on passenger planes, which the tool now gives.
 
-The fixes were made for these questions, so a full score does not predict the result for new ones. The 24 conversations above were not used for these fixes. The [report](../packages/server/evals/results/survey-gpt-6.1-terra.md) has every question and answer of the third run. Each run also writes a full trace with tool results to `evals/traces`, which stays out of git. We did not use a tracing service, because it would add an outside account or several extra services. [Data sources](data-sources.md#data-we-do-not-have) lists where the missing data could come from.
+A fourth full run, after changes to search, long chats and the Santa Ana limit, again had 210 correct answers. The patterns flagged six of them. Three only used other words than the pattern expects. Three were about unmet demand, where the number check marked the year 2019 as not confirmed. This false warning can appear for 10 airports, because the tool result does not contain the year.
+
+The fixes were made for these questions, so a full score does not predict the result for new ones. The conversations above were not used for these fixes. The [report](../packages/server/evals/results/survey-gpt-6.1-terra.md) has every question and answer of the fourth run. Each run also writes a full trace with tool results to `evals/traces`, which stays out of git. We did not use a tracing service, because it would add an outside account or several extra services. [Data sources](data-sources.md#data-we-do-not-have) lists where the missing data could come from.
 
 ### Limits of the evals
 
