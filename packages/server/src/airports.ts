@@ -22,7 +22,18 @@ export interface DistanceRow {
   departures: number;
 }
 
+/** Late departures in the last six months of the period and in the same months a year earlier. */
+export interface DelayChange {
+  recentLatePct: number;
+  yearBeforeLatePct: number;
+  changePoints: number;
+  /** The change is large enough to question whether the congestion score will last. */
+  unusual: boolean;
+}
+
 export interface RouteRow {
+  distance: number | null;
+  cargoTons: number;
   destination: string;
   city: string | null;
   isUs: boolean;
@@ -100,10 +111,33 @@ const searchWords = (text: string) =>
 const within = (w: { from: string; to: string }) => `year::INTEGER * 100 + month BETWEEN ${w.from.replace('-', '')} AND ${w.to.replace('-', '')}`;
 const inWindow = within(WINDOW);
 
+export const RECENT_MONTHS = { from: '2026-03', to: '2026-08' } as const;
+export const YEAR_BEFORE_MONTHS = { from: '2025-03', to: '2025-08' } as const;
+/** Judgment calls: a change of 5 percentage points, with enough flights in both periods to trust it. */
+export const UNUSUAL_POINTS = 5;
+const MIN_DELAY_FLIGHTS = 1000;
+
+async function loadDelayChanges(db: DuckDBConnection): Promise<Map<string, DelayChange>> {
+  const share = (w: { from: string; to: string }) =>
+    `(100 * sum(departures_delayed_15) FILTER (${within(w)}) / sum(departures_with_delay_data) FILTER (${within(w)}))::DOUBLE`;
+  const enough = (w: { from: string; to: string }) => `sum(departures_with_delay_data) FILTER (${within(w)}) >= ${MIN_DELAY_FLIGHTS}`;
+  const found = (await rows(
+    db,
+    `SELECT airport, ${share(RECENT_MONTHS)} AS recent, ${share(YEAR_BEFORE_MONTHS)} AS before
+     FROM ontime_monthly GROUP BY 1 HAVING ${enough(RECENT_MONTHS)} AND ${enough(YEAR_BEFORE_MONTHS)}`,
+  )) as { airport: string; recent: number; before: number }[];
+  return new Map(found.map(({ airport, recent, before }) => [
+    airport,
+    { recentLatePct: recent, yearBeforeLatePct: before, changePoints: recent - before, unusual: Math.abs(recent - before) >= UNUSUAL_POINTS },
+  ]));
+}
+
 /** All data access for the tools. Every query is fixed here; the model only supplies checked values. */
 export class AirportData {
   readonly scored: readonly ComponentScores[];
   readonly info: SnapshotInfo;
+  /** Airports with too few flights with delay data are absent. */
+  readonly delayChanges: ReadonlyMap<string, DelayChange>;
   readonly #db: DuckDBConnection;
   readonly #airports: ReadonlyMap<string, Airport>;
   readonly #aliases: ReadonlyMap<string, string>;
@@ -114,12 +148,14 @@ export class AirportData {
     info: SnapshotInfo,
     airports: Map<string, Airport>,
     aliases: Map<string, string>,
+    delayChanges: Map<string, DelayChange>,
   ) {
     this.#db = db;
     this.scored = scored;
     this.info = info;
     this.#airports = airports;
     this.#aliases = aliases;
+    this.delayChanges = delayChanges;
   }
 
   static async open(file: string): Promise<AirportData> {
@@ -144,6 +180,7 @@ export class AirportData {
       { routesThrough: through?.month ?? 'unknown', airports: scored.length },
       new Map(airports.map((a) => [a.code, a])),
       new Map(aliases.map((a) => [a.code, a.airport])),
+      await loadDelayChanges(db),
     );
   }
 
@@ -207,15 +244,16 @@ export class AirportData {
     )) as unknown as DistanceRow[];
   }
 
-  async routes(code: string): Promise<RouteRow[]> {
+  async routes(code: string, flights: 'passenger' | 'cargo' = 'passenger'): Promise<RouteRow[]> {
     return (await rows(
       this.#db,
       `SELECT r.destination, a.city, a.is_us AS "isUs", sum(r.passengers)::DOUBLE AS passengers, sum(r.seats)::DOUBLE AS seats,
-         sum(r.departures_performed)::DOUBLE AS departures
+         sum(r.departures_performed)::DOUBLE AS departures,
+         max(r.distance)::DOUBLE AS distance, (sum(r.freight_lb::DOUBLE + r.mail_lb) / ${POUNDS_PER_TON})::DOUBLE AS "cargoTons"
        FROM routes_monthly_clean r LEFT JOIN airports a ON a.code = r.destination
-       WHERE r.origin = $code AND r.flight_type = 'passenger' AND ${inWindow}
-       GROUP BY 1, 2, 3 ORDER BY passengers DESC, 1`,
-      { code },
+       WHERE r.origin = $code AND r.flight_type::VARCHAR = $flights AND ${inWindow}
+       GROUP BY 1, 2, 3 ORDER BY ${flights === 'cargo' ? 'departures' : 'passengers'} DESC, 1`,
+      { code, flights },
     )) as unknown as RouteRow[];
   }
 

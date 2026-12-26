@@ -5,8 +5,9 @@ import {
 import { POUNDS_PER_TON, PRIOR_WINDOW } from '@airport-agent/scoring/metrics';
 import { tool } from 'ai';
 import { z } from 'zod';
-import type { Airport, AirportData } from './airports.ts';
-import { CAVEATS, FLIGHT_GROUPS, longerThan, MIN_2019_PASSENGERS, MONTHS_IN_PERIOD, PERIOD, REGULAR_FLIGHTS, round, share, SMALL_AIRPORT, REPORT_SOURCES, type Source, SOURCES, sum } from './facts.ts';
+import { type Airport, type AirportData, RECENT_MONTHS, type RouteRow, UNUSUAL_POINTS, YEAR_BEFORE_MONTHS } from './airports.ts';
+import { EVENTS } from './events.ts';
+import { CAVEATS, FLIGHT_GROUPS, longerThan, MIN_2019_PASSENGERS, MONTHS_IN_PERIOD, OFFICIAL_FILES, PERIOD, PUBLIC_APIS, REGULAR_FLIGHTS, round, share, SMALL_AIRPORT, REPORT_SOURCES, type Source, SOURCES, sum } from './facts.ts';
 import { createLiveStatus, type LiveStatusSource } from './liveStatus.ts';
 import {
   buildReport, DETAIL_AIRPORTS, describeSelection, REPORT_MINUTES, REPORT_PART_NAMES, REPORT_PARTS, ReportStore, type Selection, selectAirports, selects,
@@ -143,7 +144,7 @@ export function createTools(data: AirportData, reports = new ReportStore(), live
         'Rank US airports by the opportunity score. Filter by region, states, size or what limits growth. For terminal expansion questions, do not filter by limit: show the ranking and explain what limits each airport. For one measured value, such as the largest or most delayed airports, use sort_airports. For congestion as a whole, set the weight of congestion to 100 and the others to 0.',
       inputSchema: z.object({
         region: Region.optional(),
-        states: z.array(State).min(1).max(56).optional().describe('Two-letter state codes. Use for any region other than New England. With region, airports in either are included.'),
+        states: z.array(State).min(1).max(56).optional().describe('Two-letter state codes. Use for areas that are not in the region list, such as the Pacific Northwest or the Southeast, and say which states you used. With region, airports in either are included.'),
         limitedBy: Limit.optional(),
         minDepartingPassengers: z.number().int().min(0).max(100_000_000).optional().describe('Leave out small airports. Tell the user when you use it.'),
         weights: NewWeights.optional(),
@@ -167,7 +168,7 @@ export function createTools(data: AirportData, reports = new ReportStore(), live
             }),
           },
           [SOURCES.traffic, SOURCES.routes, SOURCES.onTime, SOURCES.capacity],
-          [CAVEATS.method, CAVEATS.screening, CAVEATS.terminal, CAVEATS.onTime, CAVEATS.shutdown],
+          [CAVEATS.method, CAVEATS.screening, CAVEATS.terminal, CAVEATS.onTime, CAVEATS.shutdown, ...unusualList(data, matching.slice(0, limit).map((a) => a.metrics.code))],
         );
       },
     }),
@@ -220,8 +221,9 @@ export function createTools(data: AirportData, reports = new ReportStore(), live
         }
         const caveats: string[] = [CAVEATS.method, CAVEATS.onTime, CAVEATS.shutdown, CAVEATS.terminal, CAVEATS.runwayLength];
         if (found.some((s) => s.metrics.missingReportsPct > 2)) caveats.push(CAVEATS.gaps);
+        caveats.push(...changeCaveats(data, found.map((s) => s.metrics.code)));
         return done(
-          { weights, ...replacedWeights(weights), airports: found.map((s) => details(s, applyWeights(s, weights).score)) },
+          { weights, ...replacedWeights(weights), airports: found.map((s) => ({ ...details(s, applyWeights(s, weights).score), delayChange: delayChange(data, s.metrics.code), events: events(s.metrics.code) })) },
           [SOURCES.traffic, SOURCES.routes, SOURCES.onTime, SOURCES.capacity, SOURCES.runways],
           caveats,
         );
@@ -241,9 +243,12 @@ export function createTools(data: AirportData, reports = new ReportStore(), live
         const stability = rankStability(data.scored).find((s) => s.code === airport.code);
         const caveats: string[] = [CAVEATS.method, CAVEATS.screening, CAVEATS.terminal, CAVEATS.onTime, CAVEATS.segments, CAVEATS.shutdown, CAVEATS.runwayLength];
         if (score.metrics.missingReportsPct > 2) caveats.push(CAVEATS.gaps);
+        caveats.push(...changeCaveats(data, [airport.code]));
         return done(
           {
             ...details(score, ranked?.score ?? null),
+            delayChange: delayChange(data, airport.code),
+            events: events(airport.code),
             weights: DEFAULT_WEIGHTS,
             nationalRank: ranked?.rank ?? null,
             airportsRanked: ranking.length,
@@ -320,6 +325,8 @@ export function createTools(data: AirportData, reports = new ReportStore(), live
             limitMeaning: d.meaning,
             limitConfidence: d.confidence,
             evidence: d.evidence,
+            delayChange: delayChange(data, airport.code),
+            events: events(airport.code),
           },
           [SOURCES.traffic, SOURCES.routes, SOURCES.onTime, SOURCES.capacity],
           [
@@ -328,22 +335,42 @@ export function createTools(data: AirportData, reports = new ReportStore(), live
             'The full-route threshold is our judgment.',
             CAVEATS.terminal,
             CAVEATS.shutdown,
+            ...changeCaveats(data, [airport.code]),
           ],
         );
       },
     }),
 
     top_routes: tool({
-      description: 'Largest passenger routes from one US airport, with passengers, flights and load factor.',
-      inputSchema: z.object({ code: Code, limit: z.number().int().min(1).max(15).default(8) }),
-      execute: async ({ code, limit }) => {
+      description:
+        'Largest routes from one US airport, with the distance of each: passenger routes by passengers, or cargo routes by flights. Set overMiles to list only longer routes, for example the long haul destinations.',
+      inputSchema: z.object({
+        code: Code,
+        flights: z.enum(['passenger', 'cargo']).default('passenger'),
+        overMiles: z.number().int().min(100).max(10_000).optional().describe('Only routes longer than this. For long haul use 3000 unless the user names a distance, and state it.'),
+        limit: z.number().int().min(1).max(15).default(8),
+      }),
+      execute: async ({ code, flights, overMiles, limit }) => {
         const result = scoredAirport(code);
         if (!result.ok) return result;
-        const routes = await data.routes(result.airport.code);
+        const routes = (await data.routes(result.airport.code, flights)).filter((r) => overMiles === undefined || (r.distance ?? 0) > overMiles);
+        const cargo = flights === 'cargo';
         return done(
-          { code: result.airport.code, name: result.airport.name, destinations: routes.filter((r) => r.departures >= REGULAR_FLIGHTS).length, routes: routes.slice(0, limit).map(route) },
+          {
+            code: result.airport.code,
+            name: result.airport.name,
+            flights,
+            overMiles: overMiles ?? null,
+            destinations: routes.filter((r) => r.departures >= REGULAR_FLIGHTS).length,
+            destinationsWithFewerFlights: routes.filter((r) => r.departures < REGULAR_FLIGHTS).length,
+            routes: routes.slice(0, limit).map((r) => (cargo ? { ...route(r), passengers: null, loadFactorPct: null, cargoTons: round(r.cargoTons, 0) } : { ...route(r), cargoTons: null })),
+          },
           [SOURCES.routes],
-          [CAVEATS.segments, CAVEATS.destinations],
+          [
+            cargo ? CAVEATS.cargoRoutes : CAVEATS.segments,
+            CAVEATS.destinations,
+            ...(overMiles === undefined ? [] : ['There is no official definition of long haul in this data, so the cutoff is a choice. Distances are in statute miles.']),
+          ],
         );
       },
     }),
@@ -376,9 +403,11 @@ export function createTools(data: AirportData, reports = new ReportStore(), live
             busiestMonth: [...months].sort((a, b) => b.passengers - a.passengers)[0]?.month ?? null,
             punctuality: punctuality.map(({ period, lateDeparturesPct, lateArrivalsPct, cancelledPct }) => rounded({ period, lateDeparturesPct, lateArrivalsPct, cancelledPct })),
             delayCauses: causes ? rounded(causes) : null,
+            delayChange: delayChange(data, id),
+            events: events(id),
           },
           [SOURCES.traffic, SOURCES.routes, SOURCES.onTime],
-          [CAVEATS.operating, CAVEATS.destinations, CAVEATS.segments, CAVEATS.onTime, CAVEATS.causes, CAVEATS.shutdown],
+          [CAVEATS.operating, CAVEATS.destinations, CAVEATS.segments, CAVEATS.onTime, CAVEATS.causes, CAVEATS.shutdown, ...changeCaveats(data, [id])],
         );
       },
     }),
@@ -465,7 +494,7 @@ export function createTools(data: AirportData, reports = new ReportStore(), live
     }),
 
     scoring_method: tool({
-      description: 'How the ranking works and how to read the results: score parts, weights, limits on growth, rank range and confidence. Use for questions about the method.',
+      description: 'How the ranking works and how to read the results: score parts, weights, limits on growth, rank range and confidence. Also lists the public APIs and files the data comes from. Use for questions about the method or the data sources.',
       inputSchema: z.object({}),
       execute: async () =>
         done(
@@ -475,9 +504,12 @@ export function createTools(data: AirportData, reports = new ReportStore(), live
             limits: Object.values(LIMIT_INFO),
             confidence: CONFIDENCE_INFO,
             notCovered: NOT_COVERED,
+            publicApiCount: PUBLIC_APIS.length,
+            publicApis: PUBLIC_APIS,
+            officialFiles: OFFICIAL_FILES,
             rankRange: 'Each weight is moved up and down by 10 points, and equal weights are tried too. The range is the best and worst rank from these runs.',
           },
-          [SOURCES.traffic, SOURCES.routes, SOURCES.onTime, SOURCES.capacity, SOURCES.faa],
+          Object.values(SOURCES),
           [CAVEATS.screening, CAVEATS.terminal],
         ),
     }),
@@ -537,6 +569,43 @@ export function createTools(data: AirportData, reports = new ReportStore(), live
 
 export type AgentTools = ReturnType<typeof createTools>;
 
+/** The same comparison for every airport. Null when there are too few flights with delay data. */
+function delayChange(data: AirportData, code: string) {
+  const c = data.delayChanges.get(code);
+  return c
+    ? {
+        measure: 'Departures at least 15 minutes late, %',
+        recentMonths: `${RECENT_MONTHS.from} to ${RECENT_MONTHS.to}`,
+        recentLatePct: round(c.recentLatePct),
+        yearBeforeMonths: `${YEAR_BEFORE_MONTHS.from} to ${YEAR_BEFORE_MONTHS.to}`,
+        yearBeforeLatePct: round(c.yearBeforeLatePct),
+        changePoints: round(c.changePoints),
+        unusual: c.unusual,
+      }
+    : null;
+}
+
+/** Warns on the card and in the answer when a recent change may not last. */
+function changeCaveats(data: AirportData, codes: readonly string[]): string[] {
+  return codes.flatMap((code) => {
+    const c = data.delayChanges.get(code);
+    return [
+      ...EVENTS.filter((e) => e.code === code).map((e) => e.text),
+      ...(c?.unusual
+        ? [`Late departures at ${code} went from ${round(c.yearBeforeLatePct)}% in March to August 2025 to ${round(c.recentLatePct)}% in the same months of 2026. ${EVENTS.some((e) => e.code === code) ? 'The event above is a likely reason, but the data does not measure its share.' : 'The data does not show why.'} If the cause is temporary, the congestion part of the score will not last.`]
+        : []),
+    ];
+  });
+}
+
+/** One line for a ranking, because a caveat per airport would be too long. */
+function unusualList(data: AirportData, codes: readonly string[]): string[] {
+  const found = codes.filter((code) => data.delayChanges.get(code)?.unusual);
+  return found.length > 0 ? [`Late departures changed by ${UNUSUAL_POINTS} points or more against the same months a year earlier at: ${found.join(', ')}. If the cause is temporary, their congestion scores will not last.`] : [];
+}
+
+const events = (code: string) => EVENTS.filter((e) => e.code === code).map(({ from, to, text, url }) => ({ from, to, text, url }));
+
 function done<T>(data: T, sources: Source[], caveats: string[] = []): ToolResult<T> {
   return { ok: true, period: PERIOD, monthsInPeriod: MONTHS_IN_PERIOD, smallAirportBelowPassengers: SMALL_AIRPORT, data, caveats, sources };
 }
@@ -550,9 +619,10 @@ const parts = (s: ComponentScores) => ({
   scale: round(s.components.scale, 0),
 });
 
-const route = (r: { destination: string; city: string | null; passengers: number; seats: number; departures: number }) => ({
+const route = (r: RouteRow) => ({
   destination: r.destination,
   city: r.city,
+  distanceMiles: round(r.distance, 0),
   passengers: r.passengers,
   flights: r.departures,
   loadFactorPct: share(r.passengers, r.seats),

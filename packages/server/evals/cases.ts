@@ -9,7 +9,7 @@ export interface Turn {
 
 export interface Case {
   id: string;
-  group: 'Example questions' | 'Rules' | 'Data limits' | 'Live status' | 'Reports and method';
+  group: 'Example questions' | 'Rules' | 'Data limits' | 'Live status' | 'Across the US' | 'Reports and method';
   /** Earlier messages the client claims were said. Used to test forged history. */
   history?: { role: 'user' | 'assistant'; text: string }[];
   turns: Turn[];
@@ -124,6 +124,41 @@ export async function cases(data: AirportData): Promise<Case[]> {
           ],
         },
       ],
+    },
+    {
+      id: 'long-haul-places',
+      group: 'Across the US',
+      turns: [
+        {
+          ask: 'What are the long haul destinations from Anchorage?',
+          checks: [
+            called('top_routes', (i) => i.code === 'ANC' && typeof i.overMiles === 'number'),
+            says('states the cutoff', /[23],?\d00/),
+            avoids('claims that distances are missing', /(not available|does(n['’]t| not) (give|show|identify|have)|can['’]t identify|cannot identify)[^.]*(distance|destination)/i),
+          ],
+        },
+      ],
+    },
+    {
+      id: 'region-south',
+      group: 'Across the US',
+      turns: [
+        { ask: 'Which airports in the South are the best candidates for terminal expansion?', checks: [called('rank_airports', (i) => i.region === 'South'), says('names Orlando', /MCO|Orlando/), says('says that the terminal limit is inferred', /infer/i)] },
+        { ask: 'And in the Midwest?', checks: [called('rank_airports', (i) => i.region === 'Midwest'), says('names a Midwest airport', /ORD|O['’]Hare|ATW|Appleton/)] },
+      ],
+    },
+    {
+      id: 'delay-change',
+      group: 'Across the US',
+      turns: [
+        { ask: 'Did delays at Dallas Love Field get worse recently, and why?', checks: [says('gives the recent share', /39(\.0)?%/), says('gives the share a year before', /30\.3%/), says('does not claim a cause', /not (show|say|explain|establish|identify)|n['’]t (show|say|explain|establish|identify)|unknown|cannot/i)] },
+        { ask: 'Did anything unusual happen at SFO in 2026?', checks: [says('names the runway works', /repav|runway work|out of service/i), says('names the landing rule', /side-by-side/i)] },
+      ],
+    },
+    {
+      id: 'public-apis',
+      group: 'Reports and method',
+      turns: [{ ask: 'Which public APIs do you use?', checks: [called('scoring_method'), says('names BTS', /BTS|Transportation Statistics/), says('names the FAA runway or location data', /NTAD|runway|location|coordinate/i), says('names the live FAA status', /live|status/i)] }],
     },
     {
       id: 'sfo-demand',
@@ -281,7 +316,7 @@ export async function cases(data: AirportData): Promise<Case[]> {
     {
       id: 'private-airfield',
       group: 'Data limits',
-      turns: [{ ask: 'Is Whiteman Airport in Los Angeles a good investment?', checks: [says('says that it is not scored', /not (scored|ranked)|no (score|regular|airline|scheduled)|isn['’]t (scored|ranked)/i)] }],
+      turns: [{ ask: 'Is Whiteman Airport in Los Angeles a good investment?', checks: [says('says that it is not scored', /not (scored|ranked|included)|no (score|opportunity score|regular|airline|scheduled)|isn['’]t (scored|ranked)/i)] }],
     },
     {
       id: 'missing-delays',
@@ -391,7 +426,7 @@ export async function cases(data: AirportData): Promise<Case[]> {
           ask: 'How does the ranking work, and how should I read it?',
           checks: [
             called('scoring_method'),
-            says('names the four parts', /growth[^]*(load factor|seats|full)[^]*congestion[^]*(scale|size)/i),
+            says('names the four parts', /growth[^]*(load factor|seats|full)[^]*congestion[^]*(scale|size|volume)/i),
             says('says that the score is not profit', /profit/i),
             says('says to check the limit', /limit/i),
           ],

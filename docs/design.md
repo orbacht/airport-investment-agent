@@ -41,7 +41,7 @@ Scores use a fixed snapshot because its sources change monthly or less often, an
 
 Each value becomes a position among 402 primary airports, so one extreme cannot dominate. **The weights are judgment calls.** Users can change them with sliders or by asking. Every rank comes with the range it takes when the weights shift: Orlando stays between 1st and 4th, while Los Angeles moves between 44th and 141st and should not be read as a precise rank.
 
-Small airports can rank high. Bangor leads New England with 477,626 departing passengers a year. We kept this, because growth there is real, but the agent says when an airport is small and can filter by size.
+Small airports can rank high. Bangor leads New England with 477,626 departing passengers a year. We kept this, because growth there is real, but the agent says when an airport is small and can filter by size. Every US region and state can be ranked in the same way.
 
 The page explains all this under "How to read the results". The guide, the Excel report and the agent use one shared text, so they cannot disagree.
 
@@ -64,7 +64,7 @@ Thresholds are judgment calls too. We moved each by 10%. Most changes affect at 
 
 The model is `gpt-6.1-terra` on Azure OpenAI. It has fourteen typed tools with checked inputs. It cannot run SQL or choose a web address. One tool reads the FAA status feed, whose address is fixed in the code. After each answer, code compares every number written in digits with the tool results, and the page marks those that match nothing. This catches most invented figures, not all: a small number can match an unrelated figure by chance.
 
-We test it with scripted conversations against the real model: the four example questions with follow-ups, attempts to break the rules, questions the data cannot answer, and questions about live status. Code checks the answers against figures read from the data. Results are in [Agent](agent.md#evals).
+We test it with scripted conversations against the real model: the four example questions with follow-ups, attempts to break the rules, questions the data cannot answer, questions about live status, and airports in other regions. Code checks the answers against figures read from the data. Results are in [Agent](agent.md#evals).
 
 The code was written with an AI coding assistant, under the rules in `CLAUDE.md`.
 
@@ -91,6 +91,7 @@ The code was written with an AI coding assistant, under the rules in `CLAUDE.md`
 - **Delays:** domestic flights of the larger US airlines only. 52 primary airports have no delay data.
 - **Unmet demand:** nobody measures people who did not fly. The agent gives signals, such as full routes, and says so.
 - **Period:** September 2025 to August 2026 includes temporary FAA flight cuts in November 2025. The data is not adjusted.
+- **Temporary problems:** they raise the congestion score. Code compares recent delays with the year before at 190 airports and marks large changes, but the data does not show the cause. At San Francisco we confirmed one: FAA landing rules and runway works from March 2026.
 - **Official limits:** we list only the seven we confirmed in official documents. Others may exist.
 
 ## With more time

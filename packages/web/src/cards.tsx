@@ -43,11 +43,18 @@ function CardView({ card, actions }: { card: Card; actions: CardActions }) {
       return <ReportReady key={card.result.data.id} result={card.result} actions={actions} />;
     case 'top_routes':
       return (
-        <Frame title={`Largest routes from ${card.result.data.code}`} result={card.result}>
-          <Routes routes={card.result.data.routes} />
+        <Frame title={routesTitle(card.result.data)} result={card.result}>
+          {card.result.data.routes.length > 0
+            ? <Routes routes={card.result.data.routes} cargo={card.result.data.flights === 'cargo'} />
+            : <p>No routes match.</p>}
         </Frame>
       );
   }
+}
+
+function routesTitle(d: Result<'top_routes'>['data']): string {
+  const kind = d.flights === 'cargo' ? 'cargo' : 'passenger';
+  return `Largest ${kind} routes from ${d.code}${d.overMiles === null ? '' : `, over ${count(d.overMiles)} miles`}`;
 }
 
 function Method({ result }: { result: Result<'scoring_method'> }) {
@@ -480,22 +487,26 @@ function Cargo({ result }: { result: Result<'airport_cargo'> }) {
   );
 }
 
-function Routes({ routes }: { routes: Result<'top_routes'>['data']['routes'] }) {
+type RouteLine = Result<'unmet_demand_signals'>['data']['largestFullRoutes'][number] | Result<'top_routes'>['data']['routes'][number];
+
+function Routes({ routes, cargo = false }: { routes: readonly RouteLine[]; cargo?: boolean }) {
   return (
     <table className="w-full text-sm">
       <thead>
         <tr className="border-b border-line text-muted">
           <th scope="col" className="py-2 text-left font-normal">To</th>
-          <th scope="col" className="py-2 pl-3 text-right font-normal">Passengers</th>
-          <th scope="col" className="py-2 pl-3 text-right font-normal">Seats filled</th>
+          <th scope="col" className="py-2 pl-3 text-right font-normal">Miles</th>
+          <th scope="col" className="py-2 pl-3 text-right font-normal">{cargo ? 'Flights' : 'Passengers'}</th>
+          {!cargo && <th scope="col" className="py-2 pl-3 text-right font-normal">Seats filled</th>}
         </tr>
       </thead>
       <tbody>
         {routes.map((r) => (
           <tr key={r.destination} className="border-b border-line last:border-0">
             <th scope="row" className="py-2 text-left font-normal"><strong>{r.destination}</strong> {r.city}</th>
-            <td className="py-2 pl-3 text-right tabular-nums">{count(r.passengers)}</td>
-            <td className="py-2 pl-3 text-right tabular-nums">{percent(r.loadFactorPct)}</td>
+            <td className="py-2 pl-3 text-right tabular-nums">{count(r.distanceMiles)}</td>
+            <td className="py-2 pl-3 text-right tabular-nums">{count(cargo ? r.flights : r.passengers)}</td>
+            {!cargo && <td className="py-2 pl-3 text-right tabular-nums">{percent(r.loadFactorPct)}</td>}
           </tr>
         ))}
       </tbody>

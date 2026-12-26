@@ -67,6 +67,12 @@ Runway use is an estimate: average daily takeoffs and landings, spread over 16 h
 
 The thresholds are also judgment calls. We moved each one by 10% and checked the large and medium hubs. Most changes affect no more than three airports: Miami, Seattle and Dallas/Fort Worth are close to the runway line, and Santa Ana is close to the regulation line. The exception is the 75% load factor. Raising it to 82.5% moves 19 airports from terminal to unclear.
 
+### Recent changes that may not last
+
+Congestion is an average over 12 months, so a temporary problem raises the score. We do not correct for this, but we show it. Code compares late departures from March to August 2026 with the same months of 2025 at the 190 airports with enough flights. At 20 of them the share changed by 5 points or more, among them SFO, Oakland, Dallas Love Field, Midway, Fort Lauderdale, Nashville and San Diego. Both the 5 points and the minimum of 1,000 flights are judgment calls.
+
+San Francisco is the largest case among big airports: from 18.7% to 30.0%. In March 2026 the FAA stopped side-by-side landings there, and repaving took two runways out of service for about six months ([FAA statement](https://www.faa.gov/newsroom/statements/general-statements)). With the late departures of April 2025 to March 2026 instead, SFO would score 72.2 and rank 30th, not 77.2 and 11th. Its diagnosis would still be runway.
+
 ### Official limits
 
 `packages/scoring/src/limits.ts` lists limits that we read in the official document, with a link to each: SNA, LGB, JFK, LGA, EWR, ORD and DCA. It is not a complete list of US airport rules. A reported night curfew at San Diego is left out because we could not confirm it on the airport's site.

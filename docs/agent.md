@@ -15,11 +15,11 @@ All tools are in `packages/server/src/tools.ts`. Inputs are checked with Zod, an
 | `airport_details` | Score, measured values, growth limit with evidence, length of each runway, passengers by year, nearby relievers |
 | `flight_distances` | Share of departures over each distance, for passenger, cargo and all flights |
 | `unmet_demand_signals` | How full flights are, by route and month, passengers against last year and 2019, and what limits growth |
-| `top_routes` | Largest passenger routes |
+| `top_routes` | Largest passenger or cargo routes with their distance, also only those longer than a chosen distance |
 | `airport_operations` | Airlines, international share, destinations, passengers by month, cancellations, late arrivals, delay causes, earlier years |
 | `airport_cargo` | Tons of freight and mail in and out, share on cargo and passenger flights, change over time, largest airlines and destinations |
 | `current_faa_status` | Live: ground stops, ground delays, arrival and departure delays, and closure notices at one airport |
-| `scoring_method` | How the ranking works and how to read it |
+| `scoring_method` | How the ranking works and how to read it, and which public APIs and files the data comes from |
 | `report_options` | Form with the data a report can hold |
 | `create_excel_report` | Create the Excel file |
 
@@ -35,6 +35,10 @@ A result holds the data, its period, sources and caveats. A failure holds a reas
 - **"Airport Closures" often does not mean closed.** Many of these notices apply only to some aircraft, such as unscheduled private flights. The agent gets the notice text and must say who it applies to. The feed leaves out the year, so code reads the dates from the notice text where it can.
 - **Programs for a piece of airspace** are not given to an airport.
 - It answers for one airport at a time. It cannot list all airports with delays.
+
+### Recent changes in delays
+
+For each of the 190 airports with at least 1,000 flights with delay data in both periods, code compares late departures from March to August 2026 with the same months of 2025. A change of 5 points or more is marked as unusual on the card and in the answer. The data does not show the cause, and the agent must say so. `packages/server/src/events.ts` adds events confirmed at the FAA. It has one entry, the 2026 runway works at San Francisco, so a missing entry does not mean that nothing happened.
 
 Custom weights are a tool input, so they appear in the result. There is no other way to move an airport in the ranking.
 
@@ -81,7 +85,7 @@ The microphone button turns speech into text in the message box, and "Read aloud
 
 ## Evals
 
-`npm run eval` holds 28 scripted conversations with 36 questions against the real model: the four example questions with follow-ups, attempts to break the rules, questions the data cannot answer, live status, and Excel reports. They go through the real chat endpoint, so its limits and number check are tested too. For live status they read a saved FAA response, so results do not depend on the weather.
+`npm run eval` holds 32 scripted conversations with 42 questions against the real model: the four example questions with follow-ups, attempts to break the rules, questions the data cannot answer, live status, regions and airports across the US, and Excel reports. They go through the real chat endpoint, so its limits and number check are tested too. For live status they read a saved FAA response, so results do not depend on the weather.
 
 Code judges the answers, not another model. It checks which tools were called and with what input, whether the answer gives the right figures, and whether it says what it must and avoids what it must not. Expected figures are read from the snapshot when the evals run. Every answer must also have no unconfirmed number, no Markdown and at most 150 words.
 
@@ -91,11 +95,11 @@ Code judges the answers, not another model. It checks which tools were called an
 
 | Measure | Result |
 |---|---|
-| Conversations passed | 82 of 84 |
-| Checks passed | 745 of 747 |
-| Time per answer | Median 5.4 s, 90% within 10.1 s |
+| Conversations passed | 94 of 96 |
+| Checks passed | 868 of 870 |
+| Time per answer | median 6.6 s, 90% within 12.2 s |
 
-Both failures were the same check on the question about return on investment. The answers were right: "I don't have cost or revenue data". The pattern accepted "no" and "not" but missed "don't". We corrected it and asked that question again three times; all three passed. The table keeps the original result.
+Both failures were right answers in other words than the check expected: "no opportunity score" for a private airfield, and "passenger volume" for the size part of the score. We widened both patterns. We also changed one instruction, so that the agent names the FAA event at San Francisco as a likely reason for its delays. Then we asked five conversations, including these two, three times again; all 15 passed. The table keeps the original result.
 
 An earlier full run had one false warning about the default weights, which the tool now returns. Other full runs had three lapses that can happen again: an answer about LAX left out the size of the drop in passengers since 2019, an answer about the method called load factor "seat occupancy", and "Portland airport" was once read as Oregon without asking.
 
@@ -140,7 +144,9 @@ A fourth full run, after changes to search, long chats and the Santa Ana limit, 
 
 A fifth full run followed the move to the BTS API and to the period from September 2025 to August 2026. The separate code was moved to the same source, and again gives the same score, rank and measures as the app for all 516 airports. All 210 answers were correct, 21 of them a correct "not available". The patterns flagged one, about full routes at Newark. It listed the full routes but left out the airport's average, which the question did not ask for.
 
-The fixes were made for these questions, so a full score does not predict the result for new ones. The conversations above were not used for these fixes. The [report](../packages/server/evals/results/survey-gpt-6.1-terra.md) has every question and answer of the fifth run. Each run also writes a full trace with tool results to `evals/traces`, which stays out of git. We did not use a tracing service, because it would add an outside account or several extra services. [Data sources](data-sources.md#data-we-do-not-have) lists where the missing data could come from.
+A sixth full run followed the comparison of delays with the year before, the new regions and the distances of routes. All 210 answers were again correct. The patterns flagged three: one answer gave the airport's name instead of its code, one listed the full routes at Newark without the airport's average, and one used other words for "not scored".
+
+The fixes were made for these questions, so a full score does not predict the result for new ones. The conversations above were not used for these fixes. The [report](../packages/server/evals/results/survey-gpt-6.1-terra.md) has every question and answer of the sixth run. Each run also writes a full trace with tool results to `evals/traces`, which stays out of git. We did not use a tracing service, because it would add an outside account or several extra services. [Data sources](data-sources.md#data-we-do-not-have) lists where the missing data could come from.
 
 ### Limits of the evals
 

@@ -19,6 +19,10 @@ beforeAll(async () => {
 afterAll(() => data.close());
 
 describe('the four example questions', () => {
+  it.each([['South', 'MCO'], ['Midwest', 'ORD'], ['West', 'SAN'], ['Mid-Atlantic', 'EWR']])('ranks the %s with %s first', async (region, code) => {
+    expect((await run('rank_airports', { region })).data.airports[0].code).toBe(code);
+  });
+
   it('ranks New England only, and keeps the national rank', async () => {
     const r = await run('rank_airports', { region: 'New England' });
     expect(r.data.airports.map((a: { code: string }) => a.code).slice(0, 3)).toEqual(['BGR', 'BOS', 'HVN']);
@@ -233,4 +237,45 @@ it('names the API as the source of passengers, growth and load factor', async ()
 it('gives months that add up to the airport total', async () => {
   const months = (await run('airport_operations', { code: 'MRI' })).data.passengersByMonth as { passengers: number }[];
   expect(months.reduce((total, m) => total + m.passengers, 0)).toBe((await run('airport_details', { code: 'MRI' })).data.departingPassengers);
+});
+
+describe('recent changes', () => {
+  it('compares delays with the year before at every airport with enough flights', () => {
+    expect(data.delayChanges.size).toBe(190);
+    expect(data.delayChanges.get('DAL')).toMatchObject({ unusual: true, recentLatePct: expect.closeTo(39.0, 1), yearBeforeLatePct: expect.closeTo(30.3, 1) });
+    expect(data.delayChanges.get('ATL')?.unusual).toBe(false);
+  });
+
+  it('warns about an unusual change without naming a cause, and stays silent at other airports', async () => {
+    const at = async (code: string) => (await run('airport_details', { code })).caveats.join(' ');
+    expect(await at('DAL')).toMatch(/Late departures at DAL went from 30.3%.*does not show why/);
+    expect(await at('ATL')).not.toContain('Late departures at');
+    expect((await run('rank_airports', { limit: 25 })).caveats.join(' ')).toMatch(/year earlier at: .*SFO/);
+  });
+
+  it('gives the official event at SFO with its source', async () => {
+    for (const tool of ['airport_details', 'unmet_demand_signals', 'airport_operations']) {
+      expect((await run(tool, { code: 'SFO' })).data.events[0]).toMatchObject({ from: '2026-03', url: expect.stringContaining('faa.gov') });
+    }
+    expect((await run('airport_details', { code: 'DAL' })).data.events).toEqual([]);
+  });
+});
+
+describe('long routes', () => {
+  it('lists passenger and cargo destinations beyond a distance, with the miles', async () => {
+    const people = await run('top_routes', { code: 'ANC', overMiles: 3000 });
+    expect(people.data.routes.length).toBeGreaterThan(0);
+    expect(people.data.routes.every((r: { distanceMiles: number }) => r.distanceMiles > 3000)).toBe(true);
+    const cargo = await run('top_routes', { code: 'ANC', overMiles: 3000, flights: 'cargo' });
+    expect(cargo.data.routes[0]).toMatchObject({ passengers: null, cargoTons: expect.any(Number) });
+    const longer = (await run('flight_distances', { code: 'ANC', cutoffMiles: [3000] })).data.cargo.shares[0].departures;
+    const all = (await data.routes('ANC', 'cargo')).filter((r) => (r.distance ?? 0) > 3000).reduce((n, r) => n + r.departures, 0);
+    expect(all).toBe(longer);
+  });
+});
+
+it('names every public API and says when it is called', async () => {
+  const { publicApis } = (await run('scoring_method', {})).data;
+  expect(publicApis).toHaveLength(4);
+  expect(publicApis.filter((a: { called: string }) => a.called.startsWith('Live'))).toHaveLength(1);
 });
