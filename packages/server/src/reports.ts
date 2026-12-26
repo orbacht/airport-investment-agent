@@ -6,7 +6,7 @@ import {
 import writeExcelFile, { type Cell, type Sheet } from 'write-excel-file/node';
 import type { FileContent } from 'write-excel-file/node';
 import type { AirportData } from './airports.ts';
-import { CAVEATS, FLIGHT_GROUPS, longerThan, PERIOD, round, share, type Source, SOURCES } from './facts.ts';
+import { CAVEATS, FLIGHT_GROUPS, longerThan, PERIOD, round, share, type Source, REPORT_SOURCES } from './facts.ts';
 
 /** The data a user can choose for the Excel report. */
 export const REPORT_PARTS = {
@@ -251,7 +251,7 @@ export async function buildReport(data: AirportData, selection: Selection, inclu
   if (parts.has('passengers_by_year')) sheets.push(await yearsSheet(data, airports));
   if (parts.has('routes')) sheets.push(await routesSheet(data, airports));
   if (parts.has('long_haul')) sheets.push(await longHaulSheet(data, airports));
-  sheets.push(aboutSheet(selection, airports.length, weights, Object.values(SOURCES)));
+  sheets.push(aboutSheet(selection, airports.length, weights, REPORT_SOURCES));
   return {
     file: await writeExcelFile(sheets).toBuffer(),
     airports: airports.length,

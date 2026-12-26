@@ -6,7 +6,7 @@ import { POUNDS_PER_TON, PRIOR_WINDOW } from '@airport-agent/scoring/metrics';
 import { tool } from 'ai';
 import { z } from 'zod';
 import type { Airport, AirportData } from './airports.ts';
-import { CAVEATS, FLIGHT_GROUPS, longerThan, MIN_2019_PASSENGERS, MONTHS_IN_PERIOD, PERIOD, REGULAR_FLIGHTS, round, share, SMALL_AIRPORT, type Source, SOURCES, sum } from './facts.ts';
+import { CAVEATS, FLIGHT_GROUPS, longerThan, MIN_2019_PASSENGERS, MONTHS_IN_PERIOD, PERIOD, REGULAR_FLIGHTS, round, share, SMALL_AIRPORT, REPORT_SOURCES, type Source, SOURCES, sum } from './facts.ts';
 import {
   buildReport, DETAIL_AIRPORTS, describeSelection, REPORT_MINUTES, REPORT_PART_NAMES, REPORT_PARTS, ReportStore, type Selection, selectAirports, selects,
   tooManyForDetails,
@@ -252,7 +252,7 @@ export function createTools(data: AirportData, reports = new ReportStore()) {
             yearsNotInTheData: [2020, 2021],
             nearbyRelievers: data.relievers(airport, 40).slice(0, 5).map((r) => ({ code: r.code, name: r.name, miles: round(r.miles, 0) })),
           },
-          [SOURCES.traffic, SOURCES.routes, SOURCES.onTime, SOURCES.faa, SOURCES.capacity, SOURCES.runways],
+          [SOURCES.traffic, SOURCES.routes, SOURCES.onTime, SOURCES.faa, SOURCES.capacity, SOURCES.runways, SOURCES.locations],
           caveats,
         );
       },
@@ -485,7 +485,7 @@ export function createTools(data: AirportData, reports = new ReportStore()) {
             sheets: report.sheets,
             included: [...new Set(include)].map((p) => REPORT_PARTS[p].label),
           },
-          Object.values(SOURCES),
+          REPORT_SOURCES,
         );
       },
     }),

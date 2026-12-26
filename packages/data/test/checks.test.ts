@@ -40,6 +40,7 @@ it.each([
   ['a flagged row without a gap entry', "DELETE FROM coverage_gaps WHERE reason = 'flagged_row'", 'Clean view leaves out'],
   ['a runway without a length', "UPDATE runways SET length_ft = 0 WHERE airport = 'LAX'", 'Every route has a cargo weight'],
   ['a route month after the period', "INSERT INTO routes_monthly SELECT * REPLACE (9 AS month) FROM routes_monthly WHERE origin = 'LAX' AND year = 2026 AND month = 8 LIMIT 1", 'No route or API month after'],
+  ['a ranked airport without FAA coordinates', "UPDATE airports SET coordinate_source = 'OurAirports' WHERE code = 'SFO'", 'Tier 1 and 2 airports have FAA coordinates'],
   ['a wrong tier', "UPDATE airports SET tier = 2 WHERE code = 'BOS'", 'Tier agrees'],
 ])('fails on %s', async (_label, damage, expected) => {
   await db.run(damage);

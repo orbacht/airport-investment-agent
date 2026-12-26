@@ -16,10 +16,14 @@ export const SOURCES = {
   traffic: { name: 'BTS T-100 airport summary (public API)', url: 'https://data.bts.gov/d/r495-tyji' },
   routes: { name: 'BTS T-100 Segment (All Carriers)', url: 'https://www.transtats.bts.gov/DL_SelectFields.aspx?gnoyr_VQ=FMG&QO_fu146_anzr=Nv4%20Pn44vr45' },
   onTime: { name: 'BTS Airline On-Time Performance', url: 'https://www.transtats.bts.gov/Tables.asp?QO_VQ=EFD' },
+  locations: { name: 'FAA airport locations (NTAD, public API)', url: 'https://geodata.bts.gov/datasets/usdot::aviation-facilities/about' },
   runways: { name: 'FAA runway data (NTAD)', url: 'https://doi.org/10.21949/1529077' },
   faa: { name: 'FAA NPIAS 2027-2031, Appendix A', url: 'https://www.faa.gov/airports/planning_capacity/npias/2027/NPIAS-2027-2031-App-A.xlsx' },
   capacity: { name: 'FAA Airport Capacity Profiles', url: 'https://www.faa.gov/airports/planning_capacity/profiles' },
 } as const;
+
+/** The Excel report holds no positions or distances between airports. */
+export const REPORT_SOURCES: Source[] = Object.values(SOURCES).filter((s) => s !== SOURCES.locations);
 
 export const CAVEATS = {
   method:

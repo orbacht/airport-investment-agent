@@ -141,6 +141,7 @@ it('lists relievers near a busy airport, nearest first', async () => {
   expect(miles.length).toBeGreaterThan(0);
   expect(miles).toEqual([...miles].sort((a, b) => a - b));
   expect(Math.max(...miles)).toBeLessThanOrEqual(40);
+  expect((await run('airport_details', { code: 'SFO' })).sources).toContainEqual(expect.objectContaining({ name: expect.stringContaining('FAA airport locations') }));
 });
 
 it('gives every successful result a period and sources', async () => {

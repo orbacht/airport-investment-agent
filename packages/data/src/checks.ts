@@ -131,6 +131,11 @@ export const CHECKS: Check[] = [
       AND (name IS NULL OR state IS NULL OR lat IS NULL OR lon IS NULL OR boardings IS NULL)`,
   },
   {
+    name: 'Tier 1 and 2 airports have FAA coordinates',
+    level: 'error',
+    sql: `SELECT code, name, state, coordinate_source FROM airports WHERE tier IN (1, 2) AND coordinate_source IS DISTINCT FROM 'FAA'`,
+  },
+  {
     name: 'Tier agrees with 2025 boardings',
     level: 'error',
     sql: `SELECT code, tier, boardings FROM airports
@@ -171,6 +176,12 @@ export const CHECKS: Check[] = [
     level: 'warn',
     sql: `SELECT a.code, a.city, a.state, sum(passengers)::INT AS passengers FROM airports a JOIN routes_monthly r ON r.origin = a.code
       WHERE a.is_us AND a.faa_code IS NULL AND year = ${T100_LAST.year} GROUP BY ALL HAVING sum(passengers) > 0 ORDER BY passengers DESC`,
+  },
+  {
+    name: 'US airports with an FAA code but no FAA coordinates',
+    level: 'warn',
+    sql: `SELECT code, faa_code, name, state, tier, coordinate_source FROM airports
+      WHERE is_us AND faa_code IS NOT NULL AND coordinate_source IS DISTINCT FROM 'FAA' ORDER BY code`,
   },
   {
     name: 'Foreign airports without coordinates',

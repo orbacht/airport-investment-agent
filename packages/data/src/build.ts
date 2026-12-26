@@ -10,7 +10,7 @@ import { entryFor } from './manifest.ts';
 import { aggPath, aggregateMonth } from './ontime.ts';
 import { CLEAN_VIEW_SQL, DISTANCE_CHECK_SQL, FLAG_ROWS_SQL, GAPS_SQL, ROUTES_SQL, TIER_SQL } from './rules.ts';
 import {
-  BTS_API_URL, files, NTAD_RUNWAYS_URL, ontimeMonths, T100_FORM_URL, t100Months, t100Years, urls,
+  BTS_API_URL, files, NTAD_AIRPORTS_URL, NTAD_RUNWAYS_URL, ontimeMonths, T100_FORM_URL, t100Months, t100Years, urls,
 } from './sources.ts';
 import { extractCsv } from './zip.ts';
 
@@ -79,6 +79,9 @@ async function loadFaaAndOurAirports(db: DuckDBConnection): Promise<void> {
       municipality AS city, iata_code AS iata, local_code AS lid
     FROM read_csv(${lit(files.ourAirports)}, header = true, all_varchar = true, nullstr = '')
     WHERE type <> 'closed'`);
+  await db.run(`CREATE TABLE faa_location AS
+    SELECT ARPT_ID AS lid, LAT_DECIMAL AS lat, LONG_DECIMAL AS lon
+    FROM read_json(${lit(files.ntadAirports)}) WHERE LAT_DECIMAL IS NOT NULL AND LONG_DECIMAL IS NOT NULL`);
   // RWY_LEN is the physical length in feet, according to the NTAD data dictionary.
   await db.run(`CREATE TABLE runway_list AS
     SELECT ARPT_ID AS lid, RWY_ID AS runway, RWY_LEN::INTEGER AS length_ft
@@ -136,17 +139,20 @@ const AIRPORTS_SQL = `
     coalesce(o.name, faa_name, bts_city) AS name,
     coalesce(regexp_replace(bts_city, ', [A-Z]{2}$', ''), faa_city) AS city,
     CASE WHEN bts_state IS NULL OR bts_state = 'TT' THEN o.state ELSE bts_state END AS state,
-    'US' AS country, true AS is_us, o.lat, o.lon,
+    'US' AS country, true AS is_us,
+    -- The FAA position comes first. OurAirports is used only when the FAA data has no such airport.
+    coalesce(p.lat, o.lat) AS lat, coalesce(p.lon, o.lon) AS lon,
+    CASE WHEN p.lid IS NOT NULL THEN 'FAA' WHEN o.lat IS NOT NULL THEN 'OurAirports' END AS coordinate_source,
     CASE hub_code WHEN 'L' THEN 'large' WHEN 'M' THEN 'medium' WHEN 'S' THEN 'small' WHEN 'N' THEN 'nonhub' END AS hub_size,
     r.runway_count, r.longest_runway_ft, enplanements AS boardings,
     CASE WHEN enplanements IS NOT NULL THEN 2025 END::SMALLINT AS boardings_year,
     service_level, (${TIER_SQL})::TINYINT AS tier
-  FROM us LEFT JOIN us_oa o ON o.lid = us.faa_code LEFT JOIN (
+  FROM us LEFT JOIN us_oa o ON o.lid = us.faa_code LEFT JOIN faa_location p ON p.lid = us.faa_code LEFT JOIN (
     SELECT lid, count(*)::SMALLINT AS runway_count, max(length_ft) AS longest_runway_ft FROM runway_list GROUP BY 1
   ) r ON r.lid = us.faa_code
   UNION ALL
   SELECT b.code, NULL, b.airport_id, coalesce(o.name, b.city), regexp_replace(b.city, ', [^,]*$', ''), NULL,
-    b.country, false, o.lat, o.lon, NULL, NULL, NULL, NULL, NULL, NULL, NULL
+    b.country, false, o.lat, o.lon, CASE WHEN o.lat IS NOT NULL THEN 'OurAirports' END, NULL, NULL, NULL, NULL, NULL, NULL, NULL
   FROM bts_airport b
   LEFT JOIN (SELECT * FROM oa WHERE iata IS NOT NULL
              QUALIFY row_number() OVER (PARTITION BY iata, iso_country ORDER BY ident) = 1) o
@@ -207,7 +213,8 @@ async function loadSources(db: DuckDBConnection): Promise<void> {
       caveats: 'Defines service level, hub size and therefore the tier.' },
     { name: 'FAA passenger boardings, calendar year 2025', url: urls.enplanements, file: files.enplanements, start: '2025-01', end: '2025-12', caveats: null },
     { name: 'OurAirports', url: urls.ourAirports, file: files.ourAirports, start: null, end: null,
-      caveats: 'Community-maintained. Used for coordinates, names and matching IATA codes to FAA codes.' },
+      caveats: 'Community-maintained. Used for names, for matching IATA codes to FAA codes, and for coordinates of foreign airports and of the few US airports that the FAA data does not have.' },
+    { name: 'NTAD Aviation Facilities (public API)', url: NTAD_AIRPORTS_URL, file: files.ntadAirports, start: null, end: null, caveats: 'FAA coordinates of US airports.' },
     { name: 'NTAD Runways (public API)', url: NTAD_RUNWAYS_URL, file: files.ntadRunways, start: null, end: null, caveats: 'US runway counts and physical lengths in feet, excluding helipads.' },
   ];
   await db.run('CREATE TABLE sources (name VARCHAR, url VARCHAR, retrieved_at TIMESTAMPTZ, period_start VARCHAR, period_end VARCHAR, caveats VARCHAR)');
