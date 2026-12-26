@@ -89,6 +89,9 @@ export const CHECKS: Check[] = [
     sql: `SELECT 'routes' AS source, m FROM (VALUES ${t100Months.map((m) => `(${ym(m)})`).join(',')}) t(m)
         WHERE m NOT IN (SELECT DISTINCT year::INT * 100 + month FROM routes_monthly)
       UNION ALL
+      SELECT 'api', m FROM (VALUES ${t100Months.map((m) => `(${ym(m)})`).join(',')}) t(m)
+        WHERE m NOT IN (SELECT DISTINCT year::INT * 100 + month FROM bts_airport_summary)
+      UNION ALL
       SELECT 'ontime', m FROM (VALUES ${ontimeMonths.map((m) => `(${ym(m)})`).join(',')}) t(m)
         WHERE m NOT IN (SELECT DISTINCT year::INT * 100 + month FROM ontime_monthly)`,
   },
@@ -176,6 +179,34 @@ export const CHECKS: Check[] = [
       WHERE NOT a.is_us AND a.lat IS NULL GROUP BY ALL ORDER BY passengers DESC`,
   },
   {
+    name: 'No route or API month after the last month of the period',
+    level: 'error',
+    sql: `SELECT DISTINCT 'routes' AS source, year, month FROM routes_monthly WHERE year::INT * 100 + month > ${ym(T100_LAST)}
+      UNION SELECT 'api', year, month FROM bts_airport_summary WHERE year::INT * 100 + month > ${ym(T100_LAST)}`,
+  },
+  {
+    // The API also counts passengers and seats on flights that our rules class as cargo. That explains
+    // every airport listed in the December 2026 snapshot. An airport without API data is listed too.
+    name: 'Scored airports whose API passengers or seats differ from the route file by more than 2%, or are missing',
+    level: 'warn',
+    sql: `WITH file AS (
+        SELECT origin AS code, sum(passengers)::INT AS passengers, sum(seats)::INT AS seats FROM routes_monthly_clean
+        WHERE flight_type = 'passenger' AND ${WINDOW_SQL} GROUP BY 1
+      ), api AS (
+        SELECT airport AS code, sum(passengers)::INT AS passengers, sum(seats)::INT AS seats FROM bts_airport_summary
+        WHERE ${WINDOW_SQL} GROUP BY 1
+      ), cargo AS (
+        SELECT origin AS code, sum(passengers)::INT AS passengers, sum(seats)::INT AS seats FROM routes_monthly_clean
+        WHERE flight_type = 'cargo' AND ${WINDOW_SQL} GROUP BY 1
+      )
+      SELECT a.code, file.passengers AS file_passengers, api.passengers AS api_passengers, file.seats AS file_seats, api.seats AS api_seats,
+        cargo.passengers AS passengers_on_cargo_flights, cargo.seats AS seats_on_cargo_flights
+      FROM airports a JOIN file USING (code) LEFT JOIN api USING (code) LEFT JOIN cargo USING (code)
+      WHERE a.tier IN (1, 2) AND (api.code IS NULL OR abs(api.passengers - file.passengers) > 0.02 * file.passengers
+        OR abs(api.seats - file.seats) > 0.02 * file.seats)
+      ORDER BY a.code`,
+  },
+  {
     name: 'Airport months that differ from the BTS API by more than 1% and 10 departures',
     level: 'warn',
     sql: `SELECT s.airport, s.year, s.month, f.departures AS file_departures, s.departures AS api_departures
@@ -223,8 +254,8 @@ export const REPORTS: { title: string; sql: string }[] = [
   {
     title: 'ANC departures: share over each distance (statute miles)',
     sql: `WITH base AS (
-        SELECT 'Jan-Sep 2026' AS period, flight_type::VARCHAR AS flights, departures_performed AS d, distance FROM routes_monthly_clean
-          WHERE origin = 'ANC' AND year = 2026 AND month <= 9
+        SELECT '${T100_LAST.year} to month ${T100_LAST.month}' AS period, flight_type::VARCHAR AS flights, departures_performed AS d, distance FROM routes_monthly_clean
+          WHERE origin = 'ANC' AND year = ${T100_LAST.year}
         UNION ALL
         SELECT '${WINDOW.start}-${WINDOW.end}', flight_type::VARCHAR, departures_performed, distance FROM routes_monthly_clean
           WHERE origin = 'ANC' AND ${WINDOW_SQL})

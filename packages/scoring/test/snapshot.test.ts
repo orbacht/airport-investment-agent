@@ -31,16 +31,17 @@ describe('real data', () => {
     expect(new Set(metrics.map((m) => m.code)).size).toBe(metrics.length);
   });
 
-  it('uses the last 12 months that both sources share', async () => {
+  it('uses the last 12 months that all three sources share', async () => {
     const last = `SELECT strftime(least(
       (SELECT max(make_date(year, month, 1)) FROM routes_monthly_clean),
+      (SELECT max(make_date(year, month, 1)) FROM bts_airport_summary),
       (SELECT max(make_date(year, month, 1)) FROM ontime_monthly)), '%Y-%m')`;
     expect(await query(last)).toBe(WINDOW.to);
   });
 
   it('matches a separate count of San Francisco passengers', async () => {
-    const sql = `SELECT sum(passengers)::DOUBLE FROM routes_monthly WHERE origin = 'SFO' AND flight_type = 'passenger'
-      AND quality_flag = 'ok' AND make_date(year, month, 1) BETWEEN DATE '2025-10-01' AND DATE '2026-09-01'`;
+    const sql = `SELECT sum(passengers)::DOUBLE FROM bts_airport_summary WHERE airport = 'SFO'
+      AND make_date(year, month, 1) BETWEEN DATE '2025-09-01' AND DATE '2026-08-01'`;
     expect(get('SFO').passengers).toBe(await query(sql));
   });
 

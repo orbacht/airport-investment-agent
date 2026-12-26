@@ -2,7 +2,7 @@ import type { DuckDBConnection } from '@duckdb/node-api';
 import { existsSync } from 'node:fs';
 import { mkdir, rename, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { paths } from './config.ts';
+import { paths, T100_LAST } from './config.ts';
 import { type BtsAirport, type FaaCandidate, matchAirports } from './crosswalk.ts';
 import { connect, lit, rows } from './db.ts';
 import { downloadAll } from './download.ts';
@@ -13,6 +13,9 @@ import {
   BTS_API_URL, files, NTAD_RUNWAYS_URL, ontimeMonths, T100_FORM_URL, t100Months, t100Years, urls,
 } from './sources.ts';
 import { extractCsv } from './zip.ts';
+
+/** Later months are left out, so that the file and the API cover the same period. */
+const UP_TO_LAST = (year: string, month: string) => `${year} * 100 + ${month} <= ${T100_LAST.year * 100 + T100_LAST.month}`;
 
 const US_TERRITORIES = "('PR', 'VI', 'GU', 'AS', 'MP')";
 
@@ -33,7 +36,8 @@ async function loadT100(db: DuckDBConnection): Promise<void> {
       ORIGIN_AIRPORT_ID::INT, ORIGIN, ORIGIN_CITY_NAME, ORIGIN_STATE_ABR, ORIGIN_COUNTRY,
       DEST_AIRPORT_ID::INT, DEST, DEST_CITY_NAME, DEST_STATE_ABR, DEST_COUNTRY,
       AIRCRAFT_TYPE::INT, AIRCRAFT_CONFIG::INT, YEAR::INT, MONTH::INT, CLASS, DATA_SOURCE
-      FROM read_csv(${lit(csv)}, header = true, all_varchar = true, nullstr = '')`);
+      FROM read_csv(${lit(csv)}, header = true, all_varchar = true, nullstr = '')
+      WHERE ${UP_TO_LAST('YEAR::INT', 'MONTH::INT')}`);
     await rm(csv);
     console.log(`  T-100 ${year} loaded`);
   }
@@ -185,6 +189,7 @@ async function loadReference(db: DuckDBConnection): Promise<void> {
       total_departures::DOUBLE::INTEGER AS departures, total_passengers::DOUBLE::INTEGER AS passengers, total_seats::DOUBLE::INTEGER AS seats
     FROM read_json(${lit(files.btsSummary)}) s JOIN bts_airport b ON b.airport_id = s.origin_airport_id::INT
     WHERE year(reporting_month::TIMESTAMP) IN (${t100Years.join(', ')})
+      AND ${UP_TO_LAST('year(reporting_month::TIMESTAMP)', 'month(reporting_month::TIMESTAMP)')}
     ORDER BY ALL`);
 }
 
@@ -196,8 +201,8 @@ async function loadSources(db: DuckDBConnection): Promise<void> {
       caveats: 'Reported by carriers; some months are missing. 2020 and 2021 are not loaded. Freight and mail are in pounds. Foreign carriers do not report scheduled departures.' },
     { name: 'BTS Airline On-Time Performance', url: 'https://www.transtats.bts.gov/Tables.asp?QO_VQ=EFD', file: files.ontime(ontimeMonths.at(-1)!), start: month(ontimeMonths[0]), end: month(ontimeMonths.at(-1)),
       caveats: 'Domestic flights of the larger US airlines only. Delay causes cover flights arriving 15 or more minutes late.' },
-    { name: 'BTS T-100 airport summary (public API)', url: BTS_API_URL, file: files.btsSummary, start: '2019-01', end: '2026-08',
-      caveats: 'Cross-check only. It comes from the same carrier reports, so it can repeat the same errors.' },
+    { name: 'BTS T-100 airport summary (public API)', url: BTS_API_URL, file: files.btsSummary, start: month(t100Months[0]), end: month(t100Months.at(-1)),
+      caveats: 'Source of passengers, seats, growth and load factor. It comes from the same carrier reports as the T-100 file. It also counts passengers and seats on cargo flights, and rows that our rules remove from the file as errors.' },
     { name: 'FAA NPIAS 2027-2031, Appendix A', url: urls.npias, file: files.npias, start: null, end: null,
       caveats: 'Defines service level, hub size and therefore the tier.' },
     { name: 'FAA passenger boardings, calendar year 2025', url: urls.enplanements, file: files.enplanements, start: '2025-01', end: '2025-12', caveats: null },

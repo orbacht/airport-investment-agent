@@ -58,7 +58,7 @@ const MEASURES = {
 
 /** Measures that need their own source or caveats. */
 const MEASURE_NOTES: Partial<Record<keyof typeof MEASURES, { source: Source; caveats: string[] }>> = {
-  growthSince2019: { source: SOURCES.routes, caveats: [CAVEATS.baseline2019, CAVEATS.segments, CAVEATS.shutdown] },
+  growthSince2019: { source: SOURCES.traffic, caveats: [CAVEATS.baseline2019, CAVEATS.segments, CAVEATS.shutdown] },
   lateDepartures: { source: SOURCES.onTime, caveats: [CAVEATS.onTime, CAVEATS.shutdown] },
   taxiOutMinutes: { source: SOURCES.onTime, caveats: [CAVEATS.onTime, CAVEATS.shutdown] },
   cargoTons: { source: SOURCES.routes, caveats: [CAVEATS.cargo, CAVEATS.cargoList] },
@@ -165,7 +165,7 @@ export function createTools(data: AirportData, reports = new ReportStore()) {
               return { rankInSelection: i + 1, ...summary(a), rankRangeIfWeightsShift: s ? { best: s.bestRank, worst: s.worstRank } : null };
             }),
           },
-          [SOURCES.routes, SOURCES.onTime, SOURCES.capacity],
+          [SOURCES.traffic, SOURCES.routes, SOURCES.onTime, SOURCES.capacity],
           [CAVEATS.method, CAVEATS.screening, CAVEATS.terminal, CAVEATS.onTime, CAVEATS.shutdown],
         );
       },
@@ -189,7 +189,7 @@ export function createTools(data: AirportData, reports = new ReportStore()) {
         if (known.length === 0) return fail('No airport matches these filters, or none has this value.');
         const sign = order === 'highest' ? -1 : 1;
         known.sort((a, b) => sign * ((value(a) ?? 0) - (value(b) ?? 0)) || a.code.localeCompare(b.code));
-        const { source, caveats } = MEASURE_NOTES[measure] ?? { source: SOURCES.routes, caveats: [CAVEATS.segments, CAVEATS.shutdown] };
+        const { source, caveats } = MEASURE_NOTES[measure] ?? { source: SOURCES.traffic, caveats: [CAVEATS.segments, CAVEATS.shutdown] };
         const digits = unit === ' tons' || unit === ' ft' ? 0 : 1;
         return done(
           {
@@ -221,7 +221,7 @@ export function createTools(data: AirportData, reports = new ReportStore()) {
         if (found.some((s) => s.metrics.missingReportsPct > 2)) caveats.push(CAVEATS.gaps);
         return done(
           { weights, ...replacedWeights(weights), airports: found.map((s) => details(s, applyWeights(s, weights).score)) },
-          [SOURCES.routes, SOURCES.onTime, SOURCES.capacity, SOURCES.runways],
+          [SOURCES.traffic, SOURCES.routes, SOURCES.onTime, SOURCES.capacity, SOURCES.runways],
           caveats,
         );
       },
@@ -252,7 +252,7 @@ export function createTools(data: AirportData, reports = new ReportStore()) {
             yearsNotInTheData: [2020, 2021],
             nearbyRelievers: data.relievers(airport, 40).slice(0, 5).map((r) => ({ code: r.code, name: r.name, miles: round(r.miles, 0) })),
           },
-          [SOURCES.routes, SOURCES.onTime, SOURCES.faa, SOURCES.capacity, SOURCES.runways],
+          [SOURCES.traffic, SOURCES.routes, SOURCES.onTime, SOURCES.faa, SOURCES.capacity, SOURCES.runways],
           caveats,
         );
       },
@@ -320,7 +320,7 @@ export function createTools(data: AirportData, reports = new ReportStore()) {
             limitConfidence: d.confidence,
             evidence: d.evidence,
           },
-          [SOURCES.routes, SOURCES.onTime, SOURCES.capacity],
+          [SOURCES.traffic, SOURCES.routes, SOURCES.onTime, SOURCES.capacity],
           [
             'Unmet demand cannot be observed: no source shows travelers who did not fly. These are signals only.',
             ...((score.metrics.growthSince2019Pct ?? 0) < 0 ? [CAVEATS.below2019] : []),
@@ -376,7 +376,7 @@ export function createTools(data: AirportData, reports = new ReportStore()) {
             punctuality: punctuality.map(({ period, lateDeparturesPct, lateArrivalsPct, cancelledPct }) => rounded({ period, lateDeparturesPct, lateArrivalsPct, cancelledPct })),
             delayCauses: causes ? rounded(causes) : null,
           },
-          [SOURCES.routes, SOURCES.onTime],
+          [SOURCES.traffic, SOURCES.routes, SOURCES.onTime],
           [CAVEATS.operating, CAVEATS.destinations, CAVEATS.segments, CAVEATS.onTime, CAVEATS.causes, CAVEATS.shutdown],
         );
       },
@@ -434,7 +434,7 @@ export function createTools(data: AirportData, reports = new ReportStore()) {
             notCovered: NOT_COVERED,
             rankRange: 'Each weight is moved up and down by 10 points, and equal weights are tried too. The range is the best and worst rank from these runs.',
           },
-          [SOURCES.routes, SOURCES.onTime, SOURCES.capacity, SOURCES.faa],
+          [SOURCES.traffic, SOURCES.routes, SOURCES.onTime, SOURCES.capacity, SOURCES.faa],
           [CAVEATS.screening, CAVEATS.terminal],
         ),
     }),

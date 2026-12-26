@@ -1,9 +1,9 @@
 import type { DuckDBConnection } from '@duckdb/node-api';
 import type { AirportMetrics } from './types.ts';
 
-/** Last 12 months present in both the route data and the on-time data. */
-export const WINDOW = { from: '2025-10', to: '2026-09' } as const;
-export const PRIOR_WINDOW = { from: '2024-10', to: '2025-09' } as const;
+/** Last 12 months present in the BTS airport summary API, the route data and the on-time data. */
+export const WINDOW = { from: '2025-09', to: '2026-08' } as const;
+export const PRIOR_WINDOW = { from: '2024-09', to: '2025-08' } as const;
 
 const DAYS_IN_WINDOW = 365;
 /** BTS reports pounds. A short ton is 2,000 pounds. */
@@ -12,16 +12,22 @@ const key = (month: string) => Number(month.replace('-', ''));
 const within = (w: { from: string; to: string }) =>
   `year::INTEGER * 100 + month BETWEEN ${key(w.from)} AND ${key(w.to)}`;
 
-/** All tier 1 and tier 2 airports. Tier 3 is never scored. */
+/**
+ * All tier 1 and tier 2 airports. Tier 3 is never scored.
+ * Passengers and seats come from the BTS API, and nothing replaces them when the API has no row.
+ * The API counts departures of cargo flights too, so departures come from the route file.
+ */
 const SQL = `
-WITH passenger AS (
-  SELECT origin AS code,
+WITH traffic AS (
+  SELECT airport AS code,
     sum(passengers) FILTER (${within(WINDOW)}) AS passengers,
     sum(seats) FILTER (${within(WINDOW)}) AS seats,
-    sum(departures_performed) FILTER (${within(WINDOW)}) AS departures,
     sum(passengers) FILTER (${within(PRIOR_WINDOW)}) AS passengers_prior,
     sum(passengers) FILTER (year = 2019) AS passengers_2019
-  FROM routes_monthly_clean WHERE flight_type = 'passenger' GROUP BY 1
+  FROM bts_airport_summary GROUP BY 1
+), passenger_flights AS (
+  SELECT origin AS code, sum(departures_performed) AS departures
+  FROM routes_monthly_clean WHERE flight_type = 'passenger' AND ${within(WINDOW)} GROUP BY 1
 ), all_flights AS (
   SELECT origin AS code, sum(departures_performed) AS departures
   FROM routes_monthly_clean WHERE ${within(WINDOW)} GROUP BY 1
@@ -49,12 +55,12 @@ WITH passenger AS (
   FROM coverage_gaps WHERE reason <> 'replaced' AND ${within(WINDOW)} GROUP BY 1
 )
 SELECT a.code, a.faa_code AS "faaCode", a.name, a.city, a.state, a.tier, a.hub_size AS "hubSize",
-  p.passengers::DOUBLE AS passengers,
-  p.passengers_2019::DOUBLE AS passengers2019,
+  t.passengers::DOUBLE AS passengers,
+  t.passengers_2019::DOUBLE AS passengers2019,
   p.departures::DOUBLE AS "passengerDepartures",
-  (100.0 * p.passengers / nullif(p.passengers_prior, 0) - 100)::DOUBLE AS "growthLastYearPct",
-  (100.0 * p.passengers / nullif(p.passengers_2019, 0) - 100)::DOUBLE AS "growthSince2019Pct",
-  (100.0 * p.passengers / nullif(p.seats, 0))::DOUBLE AS "loadFactorPct",
+  (100.0 * t.passengers / nullif(t.passengers_prior, 0) - 100)::DOUBLE AS "growthLastYearPct",
+  (100.0 * t.passengers / nullif(t.passengers_2019, 0) - 100)::DOUBLE AS "growthSince2019Pct",
+  (100.0 * t.passengers / nullif(t.seats, 0))::DOUBLE AS "loadFactorPct",
   o.late::DOUBLE AS "lateDeparturesPct",
   o.taxi::DOUBLE AS "taxiOutMinutes",
   o.nas::DOUBLE AS "nasDelaySharePct",
@@ -68,7 +74,8 @@ SELECT a.code, a.faa_code AS "faaCode", a.name, a.city, a.state, a.tier, a.hub_s
   r.year::INTEGER AS "capacityProfileYear",
   coalesce(100.0 * g.departures / nullif(g.departures + f.departures, 0), 0)::DOUBLE AS "missingReportsPct"
 FROM airports a
-LEFT JOIN passenger p USING (code)
+LEFT JOIN traffic t USING (code)
+LEFT JOIN passenger_flights p USING (code)
 LEFT JOIN all_flights f USING (code)
 LEFT JOIN cargo_out co USING (code)
 LEFT JOIN cargo_in ci USING (code)

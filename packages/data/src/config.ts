@@ -15,7 +15,8 @@ export const paths = {
  * 2020 and 2021 are left out on purpose because of COVID.
  */
 export const T100_YEARS = [2019, 2022, 2023, 2024, 2025, 2026] as const;
-export const T100_LAST = { year: 2026, month: 9 } as const;
+/** The last month in the BTS airport summary API. The T-100 file has one more month, which is left out. */
+export const T100_LAST = { year: 2026, month: 8 } as const;
 export const ONTIME_LAST = { year: 2026, month: 10 } as const;
 
 export interface YearMonth {

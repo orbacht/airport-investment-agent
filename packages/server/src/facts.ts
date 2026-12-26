@@ -13,6 +13,7 @@ export const MIN_2019_PASSENGERS = 10_000;
 export type Source = { name: string; url: string };
 
 export const SOURCES = {
+  traffic: { name: 'BTS T-100 airport summary (public API)', url: 'https://data.bts.gov/d/r495-tyji' },
   routes: { name: 'BTS T-100 Segment (All Carriers)', url: 'https://www.transtats.bts.gov/DL_SelectFields.aspx?gnoyr_VQ=FMG&QO_fu146_anzr=Nv4%20Pn44vr45' },
   onTime: { name: 'BTS Airline On-Time Performance', url: 'https://www.transtats.bts.gov/Tables.asp?QO_VQ=EFD' },
   runways: { name: 'FAA runway data (NTAD)', url: 'https://doi.org/10.21949/1529077' },

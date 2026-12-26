@@ -22,28 +22,28 @@ describe('the four example questions', () => {
   it('ranks New England only, and keeps the national rank', async () => {
     const r = await run('rank_airports', { region: 'New England' });
     expect(r.data.airports.map((a: { code: string }) => a.code).slice(0, 3)).toEqual(['BGR', 'BOS', 'HVN']);
-    expect(r.data.airports[1]).toMatchObject({ rankInSelection: 2, rank: 20, limitedBy: 'runway' });
+    expect(r.data.airports[1]).toMatchObject({ rankInSelection: 2, rank: 21, limitedBy: 'runway' });
     expect(r.caveats.join()).toContain('never proven');
   });
 
   it('compares LAX and SNA congestion, with the SNA legal limit', async () => {
     const r = await run('compare_airports', { codes: ['LAX', 'sna'] });
     const [lax, sna] = r.data.airports;
-    expect(lax).toMatchObject({ lateDeparturesPct: 21, averageTaxiOutMinutes: 18.3 });
-    expect(sna).toMatchObject({ lateDeparturesPct: 21, averageTaxiOutMinutes: 16.1, limitedBy: 'regulation' });
+    expect(lax).toMatchObject({ lateDeparturesPct: 20.6, averageTaxiOutMinutes: 18.2 });
+    expect(sna).toMatchObject({ lateDeparturesPct: 20.6, averageTaxiOutMinutes: 16.1, limitedBy: 'regulation' });
     expect(sna.officialLimit.url).toContain('ocair.com');
   });
 
   it('splits Anchorage distances into passenger, cargo and all', async () => {
     const { data: d } = await run('flight_distances', { code: 'ANC' });
     const at3000 = (g: { shares: { overMiles: number; percent: number }[] }) => g.shares.find((s) => s.overMiles === 3000)?.percent;
-    expect([at3000(d.passenger), at3000(d.cargo), at3000(d.all)]).toEqual([2.7, 51.8, 29.1]);
+    expect([at3000(d.passenger), at3000(d.cargo), at3000(d.all)]).toEqual([2.7, 51.7, 29.2]);
   });
 
   it('never claims to measure unmet demand at SFO', async () => {
     const r = await run('unmet_demand_signals', { code: 'SFO' });
     expect(r.data).toMatchObject({ unmetDemandIsMeasured: false, limitedBy: 'runway' });
-    expect(r.data.growthSince2019Pct).toBe(-4.8);
+    expect(r.data.growthSince2019Pct).toBe(-4.9);
     expect(r.caveats.join()).toContain('sign against large unmet demand');
     expect(r.data.fullRoutes).toBeGreaterThan(0);
     expect(r.data.fullRoutes).toBeLessThan(r.data.routesWithWeeklyService);
@@ -150,7 +150,7 @@ it('gives every successful result a period and sources', async () => {
     ['rank_airports', {}],
   ] as const) {
     const r = await run(name, input);
-    expect(r).toMatchObject({ ok: true, period: '2025-10 to 2026-09' });
+    expect(r).toMatchObject({ ok: true, period: '2025-09 to 2026-08' });
     expect(r.sources.length).toBeGreaterThan(0);
   }
 });
@@ -159,7 +159,7 @@ it('gives airlines, regular destinations, punctuality and delay causes', async (
   const r = await run('airport_operations', { code: 'DAL' });
   expect(r.data.largestAirlines[0]).toMatchObject({ airline: 'Southwest Airlines Co.' });
   expect(r.data.passengersByMonth).toHaveLength(12);
-  expect(r.data.punctuality.map((p: { period: string }) => p.period)).toEqual(['2025-10 to 2026-09', '2019', '2022', '2023', '2024', '2025']);
+  expect(r.data.punctuality.map((p: { period: string }) => p.period)).toEqual(['2025-09 to 2026-08', '2019', '2022', '2023', '2024', '2025']);
   const causes = Object.values(r.data.delayCauses as Record<string, number>);
   expect(causes.reduce((a, b) => a + b, 0)).toBeCloseTo(100, 0);
 });
@@ -211,4 +211,25 @@ it('finds an airport by city and full state name', async () => {
 it('accepts the four-letter international form of a mainland code', async () => {
   expect((await run('airport_details', { code: 'KBOS' })).data.code).toBe('BOS');
   expect((await run('airport_details', { code: 'KQQQ' })).ok).toBe(false);
+});
+
+it('names the API as the source of passengers, growth and load factor', async () => {
+  const api = expect.objectContaining({ name: expect.stringContaining('public API') });
+  for (const [name, input] of [
+    ['rank_airports', {}],
+    ['airport_details', { code: 'SFO' }],
+    ['compare_airports', { codes: ['SFO', 'BOS'] }],
+    ['unmet_demand_signals', { code: 'SFO' }],
+    ['airport_operations', { code: 'SFO' }],
+    ['scoring_method', {}],
+  ] as const) expect((await run(name, input)).sources, name).toContainEqual(api);
+  for (const measure of ['departingPassengers', 'growthLastYear', 'growthSince2019', 'loadFactor']) {
+    expect((await run('sort_airports', { measure })).sources, measure).toEqual([api]);
+  }
+  expect((await run('top_routes', { code: 'SFO' })).sources).not.toContainEqual(api);
+});
+
+it('gives months that add up to the airport total', async () => {
+  const months = (await run('airport_operations', { code: 'MRI' })).data.passengersByMonth as { passengers: number }[];
+  expect(months.reduce((total, m) => total + m.passengers, 0)).toBe((await run('airport_details', { code: 'MRI' })).data.departingPassengers);
 });

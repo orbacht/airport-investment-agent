@@ -217,11 +217,12 @@ export class AirportData {
     )) as unknown as RouteRow[];
   }
 
+  /** From the same API as the score, so the months add up to the airport's total. */
   async months(code: string): Promise<{ month: string; passengers: number; seats: number }[]> {
     return (await rows(
       this.#db,
       `SELECT strftime(make_date(year, month, 1), '%Y-%m') AS month, sum(passengers)::DOUBLE AS passengers, sum(seats)::DOUBLE AS seats
-       FROM routes_monthly_clean WHERE origin = $code AND flight_type = 'passenger' AND ${inWindow}
+       FROM bts_airport_summary WHERE airport = $code AND ${inWindow}
        GROUP BY 1 ORDER BY 1`,
       { code },
     )) as { month: string; passengers: number; seats: number }[];
@@ -328,9 +329,9 @@ export class AirportData {
   async years(code: string): Promise<{ year: number; passengers: number }[]> {
     return (await rows(
       this.#db,
-      `SELECT year::INTEGER AS year, sum(passengers)::DOUBLE AS passengers FROM routes_monthly_clean
-       WHERE origin = $code AND flight_type = 'passenger'
-         AND year IN (SELECT year FROM routes_monthly_clean GROUP BY 1 HAVING count(DISTINCT month) = 12)
+      `SELECT year::INTEGER AS year, sum(passengers)::DOUBLE AS passengers FROM bts_airport_summary
+       WHERE airport = $code
+         AND year IN (SELECT year FROM bts_airport_summary GROUP BY 1 HAVING count(DISTINCT month) = 12)
        GROUP BY 1 ORDER BY 1`,
       { code },
     )) as { year: number; passengers: number }[];

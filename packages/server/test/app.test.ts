@@ -111,7 +111,7 @@ describe('chat', () => {
 
 describe('agent loop', () => {
   it('runs a tool, answers from it and reports no unverified numbers', async () => {
-    await start(answers([call('flight_distances', { code: 'ANC' }), text('2.7% of passenger flights and 51.8% of cargo flights are over 3,000 miles.')]));
+    await start(answers([call('flight_distances', { code: 'ANC' }), text('2.7% of passenger flights and 51.7% of cargo flights are over 3,000 miles.')]));
     const body = await (await post([say('Long haul at Anchorage?')])).text();
     expect(body).toContain('"unverifiedNumbers":[]');
     expect(logs).toEqual([expect.objectContaining({ tools: ['flight_distances'], unverifiedNumbers: 0 })]);
@@ -143,7 +143,7 @@ describe('agent loop', () => {
 describe('other routes', () => {
   it('reports health and the snapshot period', async () => {
     expect(await (await fetch(`${base}/api/health`)).json()).toEqual({
-      status: 'ok', accessCodeRequired: true, snapshot: { routesThrough: '2026-09', airports: 516 },
+      status: 'ok', accessCodeRequired: true, snapshot: { routesThrough: '2026-08', airports: 516 },
     });
   });
 
