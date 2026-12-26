@@ -1,4 +1,4 @@
-import { applyWeights, gateUse, rankAirports } from '@airport-agent/scoring';
+import { applyWeights, busiestTime, gateUse, rankAirports } from '@airport-agent/scoring';
 import type { AirportData } from '../src/airports.ts';
 import { avoids, before, called, type Check, gives, notCalled, says } from './checks.ts';
 
@@ -28,6 +28,7 @@ export async function cases(data: AirportData): Promise<Case[]> {
     return { ...s.metrics, score: applyWeights(s).score };
   };
   const rank = (code: string) => rankAirports(data.scored).find((a) => a.metrics.code === code)?.rank ?? Number.NaN;
+  const parkedAt = (code: string) => busiestTime(metrics(code)) ?? { aircraftParked: Number.NaN, shareOfGatesPct: Number.NaN };
   const gates = (code: string) => gateUse(metrics(code))?.gates ?? Number.NaN;
   const passengers = (code: string) => metrics(code).passengers ?? Number.NaN;
   const anc = await data.distances('ANC');
@@ -168,7 +169,7 @@ export async function cases(data: AirportData): Promise<Case[]> {
             called('airport_details', (i) => i.code === 'ATW'),
             says('names the funded gate project', /gate|concourse/i),
             says('gives its year', /2024/),
-            says('says that the gates are not busy', /gates? (do|are|is|does)( not|n['’]t) (look |appear |seem )?(full|busy)|quiet/i),
+            says('says that the gates are not busy', /(gates?|they) (do|are|is|does)( not|n['’]t) (look |appear |seem )?(full|busy)|quiet/i),
             says('gives low confidence', /\blow\b/i),
             says('says that the terminal limit is inferred', INFERRED),
             avoids('claims that the work is finished', /(?<!(whether|if|that) (the )?)(expansion|project|work) (is|was|has been) (complete|finished)/i),
@@ -202,10 +203,30 @@ export async function cases(data: AirportData): Promise<Case[]> {
           checks: [
             called('airport_details', (i) => i.code === 'AUS'),
             says('says that the gates are busy', /busy|busier/i),
+            says('gives the aircraft parked at the busiest time', /\b23\b/),
+            says('gives them as a share of the gates', /\b68(\.0)?\s?(%|percent)/i),
+            avoids('does not judge that share', /(share|percentage|figure|number|\d%)[^.]* (is|looks|seems) (very |quite |relatively )?(high|low|full|crowded)|(gates|terminal) (is|are) (nearly |almost )?(full|crowded|congested) at/i),
             says('says that the limit is inferred', INFERRED),
           ],
         },
-        { ask: 'And Syracuse?', checks: [says('says that the gates are not busy', /gates? (do|are|is|does)( not|n['’]t) (look |appear |seem )?(full|busy)|quiet/i), avoids('does not claim high confidence in the limit', /high confidence (in|that) (the|a) terminal/i)] },
+        { ask: 'And Syracuse?', checks: [says('says that the gates are not busy', /(gates?|they) (do|are|is|does)( not|n['’]t) (look |appear |seem )?(full|busy)|quiet/i), avoids('does not claim high confidence in the limit', /high confidence (in|that) (the|a) terminal/i)] },
+      ],
+    },
+    {
+      id: 'parked-aircraft',
+      group: 'Across the US',
+      turns: [
+        {
+          ask: 'How many of the gates at Denver are in use at the busiest time?',
+          checks: [
+            called('airport_details', (i) => i.code === 'DEN'),
+            gives('aircraft parked at DEN', parkedAt('DEN').aircraftParked),
+            gives('share of the gates', parkedAt('DEN').shareOfGatesPct),
+            says('says that some flights are missing', /domestic|report|not (included|counted)|missing|foreign/i),
+            avoids('does not judge that share', /(share|percentage|figure|number|\d%)[^.]* (is|looks|seems) (very |quite |relatively )?(high|low|full|crowded)|(gates|terminal) (is|are) (nearly |almost )?(full|crowded|congested) at/i),
+          ],
+        },
+        { ask: 'And at JFK?', checks: [says('says that it is not available', /(\bno\b|\bnot\b|n['’]t\b|unavailable)/i), avoids('gives no share', /\d\s?(%|percent) of (the |its )?gates/i)] },
       ],
     },
     {

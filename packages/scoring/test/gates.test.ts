@@ -4,11 +4,16 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { countGates, median } from '../src/buildGates.ts';
 import { diagnose } from '../src/diagnose.ts';
 import table from '../src/gates.json' with { type: 'json' };
-import { bestCount, GATE_MARGIN, gateUse, PUBLISHED_GATES } from '../src/gates.ts';
+import { bestCount, busiestTime, GATE_MARGIN, gateUse, MIN_PARKED_COVERAGE_PCT, PUBLISHED_GATES } from '../src/gates.ts';
 import { loadMetrics } from '../src/metrics.ts';
 import type { AirportMetrics } from '../src/types.ts';
 
 const at = (ref?: string) => ({ lat: 0, lon: 0, tags: (ref === undefined ? {} : { ref }) as Record<string, string> });
+
+async function realMetrics(): Promise<AirportMetrics[]> {
+  const file = path.resolve(import.meta.dirname, '..', '..', '..', 'data', 'snapshot.duckdb');
+  return loadMetrics(await (await DuckDBInstance.create(file, { access_mode: 'READ_ONLY' })).connect());
+}
 
 describe('counting gates', () => {
   it('counts gate numbers, not doors or map points', () => {
@@ -28,10 +33,7 @@ describe('counting gates', () => {
 describe('gate use of real airports', () => {
   let metrics: AirportMetrics[];
   const use = (code: string) => gateUse(metrics.find((m) => m.code === code)!);
-  beforeAll(async () => {
-    const file = path.resolve(import.meta.dirname, '..', '..', '..', 'data', 'snapshot.duckdb');
-    metrics = await loadMetrics(await (await DuckDBInstance.create(file, { access_mode: 'READ_ONLY' })).connect());
-  });
+  beforeAll(async () => { metrics = await realMetrics(); });
 
   it('compares with middle values that fit the current snapshot', () => {
     for (const size of ['large', 'medium', 'small'] as const) {
@@ -63,5 +65,30 @@ describe('gate use of real airports', () => {
       return d.confidence === 'medium' ? Math.max(...ratios) <= 1 - GATE_MARGIN : Math.min(...ratios) >= 1 + GATE_MARGIN;
     });
     expect(missing.map((m) => m.code)).toEqual([]);
+  });
+});
+
+describe('aircraft parked at the busiest time', () => {
+  let metrics: AirportMetrics[];
+  const metric = (code: string) => metrics.find((m) => m.code === code)!;
+  beforeAll(async () => { metrics = await realMetrics(); });
+
+  it('compares the typical peak with the gate count', () => {
+    expect(busiestTime(metric('AUS'))).toEqual({ aircraftParked: 23, shareOfGatesPct: 68 });
+  });
+
+  it('never shows more aircraft than gates, and only hubs with enough flights in the delay data', () => {
+    const shown = metrics.filter((m) => busiestTime(m));
+    expect(shown.length).toBe(81);
+    for (const m of shown) {
+      expect(busiestTime(m)!.shareOfGatesPct).toBeLessThanOrEqual(100);
+      expect(m.onTimeCoveragePct).toBeGreaterThanOrEqual(MIN_PARKED_COVERAGE_PCT);
+      expect(m.hubSize).toMatch(/large|medium|small/);
+    }
+  });
+
+  it('is null at JFK, where many foreign airlines are missing from the delay data', () => {
+    expect(busiestTime(metric('JFK'))).toBeNull();
+    expect(busiestTime({ ...metric('AUS'), onTimeCoveragePct: null })).toBeNull();
   });
 });

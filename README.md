@@ -60,6 +60,7 @@ The rank alone would mislead: at three of these five, a new terminal alone would
 
 - We found no public source for airport costs, revenue or terminal space. The score shows opportunity, not profit.
 - Gate counts are approximate. They never change a score or a rank, and they change the confidence in a terminal limit only where a published count confirms them.
+- Aircraft parked at the busiest time are shown for 81 hubs as context. Only reported domestic flights are counted, and nothing changes because of them.
 - A terminal limit is an inference: demand is strong and nothing else explains the limit. Confidence in it is never high. Terminal projects with an FAA grant are shown as context.
 - Unmet demand cannot be measured. The agent gives signals, such as full routes, and says so.
 - Temporary problems raise the congestion score. The agent marks large recent changes in delays, but the data does not show their cause.
@@ -100,6 +101,7 @@ Without a working model, the page, ranking, map and simulator still work. Only t
 | `npm run typecheck` | Strict TypeScript check |
 | `npm run data:check` | 28 checks on the snapshot, and rows to review |
 | `npm run data:build` | Rebuild the snapshot. The first run downloads about 2 GB and takes about an hour |
+| `npm run data:parked` | Count the aircraft parked at the busiest time again. Needs the snapshot and the downloaded files |
 | `npm run score:report` | Print the rankings and how firm each rank is |
 | `npm run eval` | Ask the real model the test questions and check the answers. Uses about 500,000 tokens |
 | `npm run survey` | 210 questions checked against separately calculated figures. Uses about 2.5 million tokens and 30 minutes |

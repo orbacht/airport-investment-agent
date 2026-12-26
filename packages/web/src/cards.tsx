@@ -210,6 +210,10 @@ function Comparison({ result }: { result: Result<'compare_airports'> }) {
     { label: 'What limits growth', show: (a) => <LimitTag limit={a.limitedBy} /> },
     { label: 'Gates, approximate', show: (a) => (a.gates ? count(a.gates.approximateCount) : NA) },
     { label: 'Departures per gate per day', show: (a) => (a.gates?.perGate.departuresPerDay ?? NA) },
+    {
+      label: 'Aircraft parked at the busiest time',
+      show: (a) => (a.gates?.busiestTimeOfTypicalDay ? `${count(a.gates.busiestTimeOfTypicalDay.aircraftParked)} (${a.gates.busiestTimeOfTypicalDay.shareOfGatesPct}% of gates)` : NA),
+    },
     { label: 'Data confidence', show: (a) => a.dataConfidence },
   ];
   return (
@@ -535,6 +539,7 @@ function Gates({ gates: g }: { gates: Result<'airport_details'>['data']['gates']
   if (!g) return <p className="mt-3 text-sm text-muted">Gates: no count available for this airport.</p>;
   const cell = 'py-2 pl-3 text-right tabular-nums';
   const published = g.publishedCounts;
+  const busiest = g.busiestTimeOfTypicalDay;
   const rows = [
     { label: 'Departing passengers per gate, per year', own: count(g.perGate.departingPassengersPerYear), middle: g.middleAirportOfSameSize && count(g.middleAirportOfSameSize.departingPassengersPerYear) },
     { label: 'Departures per gate, per day', own: g.perGate.departuresPerDay, middle: g.middleAirportOfSameSize?.departuresPerDay },
@@ -561,6 +566,12 @@ function Gates({ gates: g }: { gates: Result<'airport_details'>['data']['gates']
         </tbody>
       </table>
       <p className="mt-1">{g.levelMeaning}</p>
+      {busiest && (
+        <p className="mt-1">
+          At the busiest time of a typical day, {count(busiest.aircraftParked)} aircraft are parked at once. That equals {busiest.shareOfGatesPct}% of the gates.
+          Only reported domestic flights are counted, and this does not change the confidence.
+        </p>
+      )}
       <p className="mt-1 text-muted">
         Count: {published && (
           <>

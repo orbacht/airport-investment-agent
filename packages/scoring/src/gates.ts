@@ -1,4 +1,5 @@
 import table from './gates.json' with { type: 'json' };
+import parked from './parked.json' with { type: 'json' };
 import type { AirportMetrics } from './types.ts';
 
 /**
@@ -90,6 +91,30 @@ export function gateUse(a: Pick<AirportMetrics, 'code' | 'hubSize' | 'passengers
   }
   const gates = bestCount(mapped, published);
   return { gates, mapped, published, ...per(gates), middle, level };
+}
+
+/** Below this share of flights in the delay data, a count of parked aircraft would miss too many. A judgment call. */
+export const MIN_PARKED_COVERAGE_PCT = 80;
+
+export interface BusiestTime {
+  /** The most aircraft parked at the same time, on the middle day of the period. */
+  aircraftParked: number;
+  shareOfGatesPct: number;
+}
+
+const PARKED: Readonly<Record<string, number>> = parked.typical;
+
+/**
+ * Aircraft parked at the busiest time of a typical day, against the gate count (parked.json, written by
+ * parked.ts in the data package). Context only: it never changes a score, a rank, a limit or a confidence.
+ * Null at airports smaller than a small hub, where too few flights have delay data, or where more aircraft
+ * than gates show that the two sources do not fit together.
+ */
+export function busiestTime(a: Parameters<typeof gateUse>[0] & Pick<AirportMetrics, 'onTimeCoveragePct'>): BusiestTime | null {
+  const use = gateUse(a);
+  const aircraftParked = PARKED[a.code];
+  if (!use?.middle || !aircraftParked || (a.onTimeCoveragePct ?? 0) < MIN_PARKED_COVERAGE_PCT || aircraftParked > use.gates) return null;
+  return { aircraftParked, shareOfGatesPct: Math.round((100 * aircraftParked) / use.gates) };
 }
 
 function compare(own: NonNullable<GateUse['middle']>, middle: NonNullable<GateUse['middle']>): 'busy' | 'typical' | 'quiet' {

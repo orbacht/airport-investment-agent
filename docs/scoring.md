@@ -76,7 +76,9 @@ The gate counts come from a map that volunteers edit, so three conditions apply.
 | Low to medium | AUS, BNA, CHS, HVN, JAX, RDU |
 | Medium to low | ATW, CID, IAD, LBB, MDT, MSO, ORF, ROC, SYR |
 
-Of the 106 airports with a terminal result, 49 now have medium and 57 have low confidence. No score, rank or limit changed. The 10% is a judgment call. "Middle" means typical, not right-sized: the whole class could have too many or too few gates. The figures leave out peak hours, aircraft size, gates that are closed, and the rest of the terminal, such as security and baggage areas. [Data sources](data-sources.md#gates) lists the counts.
+Of the 106 airports with a terminal result, 49 now have medium and 57 have low confidence. No score, rank or limit changed. The 10% is a judgment call. "Middle" means typical, not right-sized: the whole class could have too many or too few gates. The figures leave out aircraft size, gates that are closed, and the rest of the terminal, such as security and baggage areas. [Data sources](data-sources.md#gates) lists the counts.
+
+**Aircraft parked at the busiest time are shown, not scored.** Averages per gate hide peak hours. For 81 hubs the app therefore also shows the most aircraft parked at the same time on a typical day, for example 23 at Austin, which equals 68% of its 34 gates. [Data sources](data-sources.md#aircraft-parked-at-the-busiest-time) has the method and its limits. We found no tested limit for "too full", so this figure gets no rating and never changes the score, the diagnosis or the confidence.
 
 **Terminal grants are shown, not scored.** The FAA Airport Terminal Program paid for terminal projects from 2022 to 2026. The agent shows these projects in the words of the FAA, for example a 4-gate concourse expansion at Appleton in 2024. Of the 106 airports, 86 have at least one grant. A grant can mean that the terminal is a real limit, or that the need is already partly met, so it never changes the score, the diagnosis or the confidence.
 

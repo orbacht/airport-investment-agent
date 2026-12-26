@@ -1,5 +1,5 @@
 import {
-  type AirportMetrics, applyWeights, COMPONENTS, type ComponentScores, CONFIDENCE_INFO, DEFAULT_WEIGHTS, diagnose, GATE_MARGIN, type GateUse, gateUse, LIMIT_INFO, NOT_COVERED, PART_INFO, type RankedAirport,
+  type AirportMetrics, applyWeights, busiestTime, COMPONENTS, type ComponentScores, CONFIDENCE_INFO, DEFAULT_WEIGHTS, diagnose, GATE_MARGIN, type GateUse, gateUse, LIMIT_INFO, NOT_COVERED, PART_INFO, type RankedAirport,
   rankAirports, rankStability, READING_STEPS, REGIONS,
 } from '@airport-agent/scoring';
 import { POUNDS_PER_TON, PRIOR_WINDOW } from '@airport-agent/scoring/metrics';
@@ -606,6 +606,8 @@ function gates(m: AirportMetrics) {
     middleAirportOfSameSize: g.middle && perGate(g.middle),
     level: g.level,
     levelMeaning: gateLevelMeaning(g),
+    /** Null where the data cannot show it. It has no rating, because we have no tested limit for "too full". */
+    busiestTimeOfTypicalDay: busiestTime(m),
   };
 }
 

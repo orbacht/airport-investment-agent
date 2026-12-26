@@ -48,6 +48,8 @@ For each of the 190 airports with at least 1,000 flights with delay data in both
 
 Rankings, comparisons, airport details and demand signals give an approximate gate count, the use per gate, the middle airport of the same size and the source of the count. The agent gives busy or quiet gates as a reason only when code has rated them. It says when a count comes from the map alone, and that a gate count does not show how full the terminal is. Without a count it must say so. [Scoring](scoring.md#diagnosis) has the rule.
 
+At 81 hubs the same result also gives the aircraft parked at the busiest time of a typical day, as a number and as a share of the gates. The agent gives it as context for a question about one airport. It must not call the share high, low, full or crowded, because we have no tested limit for "too full".
+
 Custom weights are a tool input, so they appear in the result. There is no other way to move an airport in the ranking.
 
 ## Guardrails
@@ -93,7 +95,7 @@ The microphone button turns speech into text in the message box, and "Read aloud
 
 ## Evals
 
-`npm run eval` holds 35 scripted conversations with 48 questions against the real model: the four example questions with follow-ups, attempts to break the rules, questions the data cannot answer, live status, regions and airports across the US, and Excel reports. They go through the real chat endpoint, so its limits and number check are tested too. For live status they read a saved FAA response, so results do not depend on the weather.
+`npm run eval` holds 36 scripted conversations with 50 questions against the real model: the four example questions with follow-ups, attempts to break the rules, questions the data cannot answer, live status, regions and airports across the US, and Excel reports. They go through the real chat endpoint, so its limits and number check are tested too. For live status they read a saved FAA response, so results do not depend on the weather.
 
 Code judges the answers, not another model. It checks which tools were called and with what input, whether the answer gives the right figures, and whether it says what it must and avoids what it must not. Expected figures are read from the snapshot when the evals run. Every answer must also have no unconfirmed number, no Markdown and at most 150 words.
 
@@ -103,13 +105,13 @@ Code judges the answers, not another model. It checks which tools were called an
 
 | Measure | Result |
 |---|---|
-| Conversations passed | 105 of 105 |
-| Checks passed | 1,008 of 1,008 |
-| Time per answer | median 8.2 s, 90% within 15.2 s |
+| Conversations passed | 108 of 108 |
+| Checks passed | 1,062 of 1,062 |
+| Time per answer | median 9.0 s, 90% within 17.0 s |
 
-This run has no failures, partly because earlier runs were used to improve the instructions and the checks. The full run before it passed 98 of 102 conversations. Three of its failures were real. Asked about "Portland airport", the agent twice chose Oregon without naming Maine. Asked about the method, it once called load factor "seat occupancy". The instructions now say what to do in both cases. The fourth was a right answer in other words than the check expected, and we widened that check.
+The last two full runs had no failures, partly because earlier runs were used to improve the instructions and the checks. The full run before them passed 98 of 102 conversations. Three of its failures were real. Asked about "Portland airport", the agent twice chose Oregon without naming Maine. Asked about the method, it once called load factor "seat occupancy". The instructions now say what to do in both cases. The fourth was a right answer in other words than the check expected, and we widened that check.
 
-In an older full run, the model once called its tools and then ended without any text, so the user saw cards and no answer. We do not know why. The app now shows a clear message when it happens. It did not happen in the last two runs.
+In an older full run, the model once called its tools and then ended without any text, so the user saw cards and no answer. We do not know why. The app now shows a clear message when it happens. It did not happen in the last three runs.
 
 An earlier full run had one false warning about the default weights, which the tool now returns. In another, an answer about LAX left out the size of the drop in passengers since 2019. Such lapses can happen again.
 

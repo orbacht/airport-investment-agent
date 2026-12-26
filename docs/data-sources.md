@@ -17,7 +17,7 @@ The result is one read-only DuckDB file, `data/snapshot.duckdb` (32.8 MB). Raw f
 | Source | Access | Period in the snapshot | Used for |
 |---|---|---|---|
 | [BTS T-100 Segment, All Carriers](https://www.transtats.bts.gov/DL_SelectFields.aspx?gnoyr_VQ=FMG&QO_fu146_anzr=Nv4%20Pn44vr45) | File, through a web form | 2019, January 2022 to August 2026 | Routes, departures, airlines, distance, freight and mail |
-| [BTS Airline On-Time Performance](https://www.transtats.bts.gov/Tables.asp?QO_VQ=EFD) | One ZIP file per month | 2019, January 2022 to October 2026 | Delays, taxi-out time, cancellations |
+| [BTS Airline On-Time Performance](https://www.transtats.bts.gov/Tables.asp?QO_VQ=EFD) | One ZIP file per month | 2019, January 2022 to October 2026 | Delays, taxi-out time, cancellations, and aircraft parked at the busiest time |
 | [BTS T-100 summary by origin airport](https://data.transportation.gov/resource/r495-tyji.json) | Public API | Same years, to August 2026 | Passengers and seats of each airport: growth, load factor and scale |
 | [NTAD Aviation Facilities](https://geodata.bts.gov/datasets/usdot::aviation-facilities/about) | Public API | Effective 26 November 2026 | FAA coordinates of US airports |
 | [FAA National Airspace System Status](https://nasstatus.faa.gov/) | Public API, called live | The current moment. Not in the snapshot | Current delays and notices, never the score |
@@ -158,7 +158,7 @@ Share of departures longer than each distance, in statute miles:
 
 ## Limits
 
-- **No source shows how full a terminal is.** This can only be inferred. Gate counts are approximate and say nothing about the rest of the building.
+- **No source shows how full a terminal is.** This can only be inferred. Gate counts and parked aircraft are approximate and say nothing about the rest of the building.
 - **No cost or revenue data.** The data supports a view on opportunity, not on profit.
 - **On-time data is domestic only** and covers the larger US airlines that report to BTS. It has no cargo airlines and no foreign airlines. Delay causes exist only for flights that arrived 15 or more minutes late, so they do not explain late departures.
 - **T-100 counts passengers on each flight segment,** including those connecting. It does not show where a trip starts or ends, or how many people wanted to fly.
@@ -223,6 +223,20 @@ Volunteers edit the map, so it can be outdated or incomplete. We looked up publi
 These sources differ in quality. Several are airport guides, news or Wikipedia, because the airport itself states no number. The count for Cedar Rapids (CID) was read in a search result only, because the newspaper refused our automated request.
 
 The table is derived from OpenStreetMap, © OpenStreetMap contributors, and is available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). Run the script again after a new snapshot, because the middle values depend on traffic. A test fails if they no longer match.
+
+## Aircraft parked at the busiest time
+
+`packages/data/src/parked.ts` reads the times and tail numbers of single flights in the BTS on-time files, from September 2025 to August 2026, and writes `packages/scoring/src/parked.json`. Run it with `npm run data:parked` after a new snapshot.
+
+1. An arrival is paired with the next departure of the same aircraft, if that leaves from the same airport. The times are those at the gate.
+2. After more than 4 hours an aircraft may have been towed away, so only its last hour counts.
+3. The peak of a day is the highest number of aircraft at any quarter of an hour. The app shows the median of the daily peaks.
+
+The app shows this only at small, medium and large hubs with a gate count, where at least 80% of the passenger flights are in the on-time files, and where there are not more aircraft than gates. That leaves 81 airports. Both the 4 hours and the 80% are judgment calls.
+
+The figure has errors in both directions. Foreign airlines, some smaller airlines and all international flights are missing, so the real peak can be higher. An aircraft can also park away from a gate, so the share of gates in use can be lower. It says nothing about security lines, waiting areas or the rest of the terminal.
+
+We also tested the terminal outlines in OpenStreetMap as a measure of size, and did not use them. They show the ground area, and only 216 of 1,944 give the number of floors.
 
 ## Terminal grants
 

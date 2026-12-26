@@ -326,6 +326,11 @@ describe('gate use', () => {
     expect((await run('airport_details', { code: 'AVL' })).data.gates).toBeNull();
   });
 
+  it('gives the aircraft parked at the busiest time, or null where the data cannot show it', async () => {
+    expect((await run('airport_details', { code: 'AUS' })).data.gates.busiestTimeOfTypicalDay).toEqual({ aircraftParked: 23, shareOfGatesPct: 68 });
+    expect((await run('airport_details', { code: 'JFK' })).data.gates.busiestTimeOfTypicalDay).toBeNull();
+  });
+
   it('credits OpenStreetMap wherever gate figures appear', async () => {
     const results = [
       await run('airport_details', { code: 'ATW' }),

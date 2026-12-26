@@ -77,7 +77,7 @@ Rules run from the limit that money cannot fix to the one it can: a legal passen
 
 **Gate use can change this confidence, never the score, the rank or the limit.** We compare passengers and departures per gate with the middle airport of the same size. If both are 10% or more higher, confidence is medium. If both are 10% or more lower, it is low. The map can be wrong, so this applies only where a published gate count gives the same result. It raised 6 airports, such as Austin, and lowered 9, such as Appleton.
 
-The agent also shows terminal projects with an FAA grant since 2022. They are context, never part of the score: a grant can mean that the need is real, or that it is already partly met.
+Two more facts are context, never part of the score. For 81 hubs, the agent gives the most aircraft parked at once on a typical day, such as 23 for the 34 gates at Austin. It also lists terminal projects with an FAA grant since 2022: a need may be real, or already partly met.
 
 Thresholds are judgment calls too. We moved each by 10%. Most changes affect at most three large or medium airports. The 75% load factor is the exception. [Scoring](scoring.md) has the details.
 
@@ -114,7 +114,7 @@ The code was written with an AI coding assistant, under the rules in `CLAUDE.md`
 
 ## What is uncertain
 
-- **Terminals:** no source shows how full a terminal is. Gate counts are approximate, and averages hide peak hours. FAA grants show projects, not their status. Each candidate needs its own study.
+- **Terminals:** no source shows how full a terminal is. Gate counts and parked aircraft are approximate and leave out security and waiting areas. FAA grants show projects, not their status. Each candidate needs its own study.
 - **Runways:** use is an average over 16 hours, without private and military flights. FAA rates date from 2014 to 2019.
 - **Delays:** domestic flights of the larger US airlines only. 52 primary airports have no delay data.
 - **Unmet demand:** nobody measures people who did not fly. The agent gives signals, such as full routes, and says so.
