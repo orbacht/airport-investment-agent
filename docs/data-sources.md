@@ -27,6 +27,7 @@ The result is one read-only DuckDB file, `data/snapshot.duckdb` (32.8 MB). Raw f
 | [OurAirports](https://davidmegginson.github.io/ourairports-data/airports.csv) | CSV | Downloaded 25 December 2026 | Names, code matching, coordinates of foreign airports |
 | [FAA Airport Capacity Profiles](https://www.faa.gov/airports/planning_capacity/profiles) | PDF, copied by hand | Published 2014 to 2019 | Hourly runway rates at 34 airports |
 | [FAA Airport Terminal Program](https://www.faa.gov/iija/airport-terminals) | PDF, one list per year | Fiscal years 2022 to 2026 | 567 terminal grants, shown as context and never scored. Kept in `packages/server/src/terminalGrants.json`, not in the snapshot |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) | Public API (Overpass) | Map of 26 December 2026 | Approximate gate counts at 233 airports. Can change the confidence in a terminal limit, never the score. Kept in `packages/scoring/src/gates.json`, not in the snapshot |
 | [US Census Bureau state outlines](https://tigerweb.geo.census.gov/arcgis/rest/services/Generalized_ACS2025/State_County/MapServer/8) | Public API | Generalized 5M layer, 2025 | Map background only. Bundled in `packages/web/src/panel/states.json`, simplified to 0.02 degrees |
 
 The `sources` table in the snapshot holds the links, retrieval times and limits, so the agent can cite them.
@@ -48,6 +49,7 @@ We use a public API wherever a suitable one exists, and a file only where none d
 | FAA category, hub size and boardings | None found. NTAD has only older versions | FAA Excel files |
 | Hourly runway rates | None found | FAA PDF files |
 | Terminal grants | None found | FAA PDF files |
+| Gates | No official one found. OpenStreetMap through the Overpass API | API, checked against published counts |
 | Airport names with IATA codes, and foreign airports | No official API with all three was found | OurAirports file |
 
 **Why a snapshot.** The BTS and NTAD APIs are called when the snapshot is built, not while the agent answers. BTS publishes two to three months late, so a live call would not be fresher, and in our tests its API needed 8 to 29 seconds and sometimes answered with an error. A snapshot also makes scores repeatable.
@@ -156,7 +158,7 @@ Share of departures longer than each distance, in statute miles:
 
 ## Limits
 
-- **No source has gate or terminal capacity.** Whether a terminal is full can only be inferred.
+- **No source shows how full a terminal is.** This can only be inferred. Gate counts are approximate and say nothing about the rest of the building.
 - **No cost or revenue data.** The data supports a view on opportunity, not on profit.
 - **On-time data is domestic only** and covers the larger US airlines that report to BTS. It has no cargo airlines and no foreign airlines. Delay causes exist only for flights that arrived 15 or more minutes late, so they do not explain late departures.
 - **T-100 counts passengers on each flight segment,** including those connecting. It does not show where a trip starts or ends, or how many people wanted to fly.
@@ -173,13 +175,54 @@ The [survey of 200 questions](agent.md#survey-of-200-questions) had 23 questions
 | Revenue, operating costs, debt | [FAA airport financial reports, Form 127](https://cats.airports.faa.gov/reports/form-127-all-airports), by year and hub size | Page works without an account. Reports not opened | Likely. Airports report the figures themselves, and the FAA does not guarantee them |
 | Average fares | [DOT Consumer Airfare Report, Table 1a](https://data.transportation.gov/d/tfrh-tu9e), by airport pair and quarter | Quarters to Q2 2026 | Likely. It covers pairs, so an airport average must be calculated |
 | Federal terminal grants | [FAA Airport Terminal Program](https://www.faa.gov/newsroom/bipartisan-infrastructure-law-airport-terminal-program-grants-file), 2022 to 2026 | PDF lists exist | Yes, copied by hand |
-| Gates | [Airline competition plans](https://www.faa.gov/airports/aip/competition-plan-covered-airports) of some large and medium airports | No national list found | Only airport by airport |
+| Official gate counts | [Airline competition plans](https://www.faa.gov/airports/aip/competition-plan-covered-airports) of some large and medium airports | No national list found | Only airport by airport. We use OpenStreetMap instead, see [Gates](#gates) |
 | Flights per hour at peak | [FAA ASPM](https://aspm.faa.gov/) | Hourly reports need an account | No |
 | Security waiting times | TSA archive for 2006 to 2015. Its data.gov page no longer opens | Ends in 2015 | No |
 | Connecting passengers | BTS ticket survey | The site refused our automated request | Not confirmed |
 | Terminal size, construction cost, project status, parking, gate leases, satisfaction | No search made | | Unknown |
 
 Unmet demand and payback cannot be downloaded. The first is not observed by any source. The second needs a project cost.
+
+## Gates
+
+`packages/scoring/src/buildGates.ts` counts the gates in an OpenStreetMap response and holds the query. A gate belongs to the nearest scored airport within 4 miles. We count gate numbers, so B12A and B12B are one gate, and we leave out map points without a number. The result covers all 30 large hubs, all 35 medium hubs, 74 of 79 small hubs and 94 smaller airports.
+
+Volunteers edit the map, so it can be outdated or incomplete. We looked up published counts by hand on 26 December 2026, for the airports where the map would change the confidence and for some that looked wrong. The clearest errors are Memphis, Des Moines and Jackson Hole. Where a published count exists, the app moves the map count into the published range. At all other airports it says that the count is not confirmed.
+
+| Airport | Map | Published | Source of the published count |
+|---|---|---|---|
+| ATW | 10 | 10 | [FAA grant list for 2024](https://www.faa.gov/sites/faa.gov/files/2024-02/FY2024_ATP_Approved_Selections_rev.pdf) |
+| AUS | 37 | 34 | [Airport guide](https://airportmaphq.com/austin-airport-map-terminal.html) |
+| BNA | 50 | 53 | [Airport guide](https://www.airportallinfo.com/bna-airport/) |
+| CAE | 14 | 10 to 15 | [Airport guide with two different counts](https://www.ifly.com/airports/columbia-metropolitian-airport) |
+| CHS | 17 | 18 | [Wikipedia, 8 and 10 gates in two concourses](https://en.wikipedia.org/wiki/Charleston_International_Airport) |
+| CID | 13 | 13 | [Local newspaper](https://www.thegazette.com/?p=395284) |
+| DSM | 26 | 12 to 13 | [Builder of the new terminal and trade press](https://www.weitz.com/?p=9323) |
+| EYW | 8 | 8 | [Trade press](https://airwaysmag.com/new-post/key-west-airport-concourse-glass-jet-bridges) |
+| GRR | 23 | 22 to 23 | [Airport website and Wikipedia](https://flyford.org/elevate/project-highlights/) |
+| HVN | 3 | 3 | [FAA decision of 2023: a new terminal with 4 gates adds 1](https://flytweed.com/wp-content/uploads/2026/02/HVN-Runway-Ext-and-Terminal-FONSI-ROD-signed-21DEC2023.pdf) |
+| IAD | 123 | 126 to 135 | [Airport website and airport guide](https://flydulles.com/about-dulles-international) |
+| IAH | 161 | 130 | [Trade press](https://exhibitcitynews.com/?p=56146) |
+| ICT | 12 | 12 | [City tourism office](https://www.visitwichita.com/visitor-info/transportation/air-travel/) |
+| JAC | 2 | 11 | [Wikipedia](https://en.wikipedia.org/wiki/Jackson_Hole_Airport) |
+| JAX | 20 | 20 | [Wikipedia](https://en.wikipedia.org/wiki/Jacksonville_International_Airport) |
+| LBB | 9 | 9 to 12 | [Airport guides that differ](https://airport.flights/airport/lbb) |
+| LEX | 13 | 10 | [Terminal plan of the airport](https://www.bluegrassairport.com/wp-content/uploads/2026/03/Compressed-for-Web-LEX-TAP-REPORT-20251217_FINAL.pdf) |
+| MDT | 12 | 12 | [Airport website](https://www.flyhia.com/?p=125) |
+| MEM | 58 | 23 | [Local television news](https://www.actionnews5.com/2022/02/15/modernized-concourse-b-opens-memphis-international-airport/) |
+| MSN | 16 | 16 | [Wikipedia](https://en.wikipedia.org/wiki/Dane_County_Regional_Airport) |
+| MSO | 7 | 7 to 8 | [Local news](https://missoulacurrent.com/missoula-airport-concourse-3/) |
+| ORF | 26 | 24 to 27 | [Our count from gate numbers on Wikipedia, because some gates are closed](https://en.wikipedia.org/wiki/Norfolk_International_Airport) |
+| RDU | 45 | 45 | [Wikipedia](https://en.wikipedia.org/wiki/Raleigh%E2%80%93Durham_International_Airport) |
+| ROC | 21 | 21 | [Airport website](https://www.rocairport.com/info) |
+| RSW | 28 | 27 to 28 | [Wikipedia, which gives both counts](https://en.wikipedia.org/wiki/Southwest_Florida_International_Airport) |
+| SYR | 20 | 22 to 23 | [Our count from gate numbers on the airport website](https://syrairport.org/?p=1262) |
+| TPA | 60 | 58 to 59 | [Fact sheet of the airport and an airport directory](https://www.tampaairport.com/sites/default/files/2026-06/tpa_facts.pdf) |
+| VPS | 14 | 14 | [Airport website and Wikipedia](https://en.wikipedia.org/wiki/Destin%E2%80%93Fort_Walton_Beach_Airport) |
+
+These sources differ in quality. Several are airport guides, news or Wikipedia, because the airport itself states no number. The count for Cedar Rapids (CID) was read in a search result only, because the newspaper refused our automated request.
+
+The table is derived from OpenStreetMap, © OpenStreetMap contributors, and is available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). Run the script again after a new snapshot, because the middle values depend on traffic. A test fails if they no longer match.
 
 ## Terminal grants
 

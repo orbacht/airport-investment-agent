@@ -53,11 +53,13 @@ The rank alone would mislead: at three of these five, a new terminal alone would
 | BTS T-100 airport summary | Passengers and seats | Public API, when the snapshot is built |
 | FAA airport locations and runways (NTAD) | Map, number and length of runways | Two public APIs, when the snapshot is built |
 | FAA airspace status | Delays and closures right now | Public API, live in the chat. It never changes a score |
+| OpenStreetMap | Approximate gate counts | Public API, when the gate table is built |
 | BTS and FAA files | Routes, airlines, delays, airport categories, runway rates, terminal grants | Downloaded, because we found no suitable API |
 
 ## Limits to know
 
-- We found no public source for airport costs, revenue, gates or terminal space. The score shows opportunity, not profit.
+- We found no public source for airport costs, revenue or terminal space. The score shows opportunity, not profit.
+- Gate counts are approximate. They never change a score or a rank, and they change the confidence in a terminal limit only where a published count confirms them.
 - A terminal limit is an inference: demand is strong and nothing else explains the limit. Confidence in it is never high. Terminal projects with an FAA grant are shown as context.
 - Unmet demand cannot be measured. The agent gives signals, such as full routes, and says so.
 - Temporary problems raise the congestion score. The agent marks large recent changes in delays, but the data does not show their cause.
@@ -112,6 +114,10 @@ Without a working model, the page, ranking, map and simulator still work. Only t
 | `packages/web` | Chat, cards and side panel |
 | `data/snapshot.duckdb` | The data, read-only |
 | `infra` | Azure infrastructure in Bicep |
+
+## Licence of the gate table
+
+`packages/scoring/src/gates.json` is derived from OpenStreetMap, © OpenStreetMap contributors, and is available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
 
 ## Deploy to Azure
 

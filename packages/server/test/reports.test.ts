@@ -40,6 +40,13 @@ describe('the Excel report', () => {
     expect(sheet(files, 1).match(/<row /g)).toHaveLength(report.airports + 1);
   });
 
+  it('credits OpenStreetMap, because the evidence holds gate counts', async () => {
+    const files = unzip((await buildReport(data, { codes: ['ATW'] }, ['growth_limit'])).file);
+    const text = [...files.values()].join(' ');
+    expect(text).toContain('OpenStreetMap contributors');
+    expect(text).toContain('the gates do not look full');
+  });
+
   it('leaves missing figures empty, never zero', async () => {
     const files = unzip((await buildReport(data, { codes: ['HVN'] }, ['congestion'])).file);
     // Columns after code, airport, city and state: late departures, taxi-out and system delay.

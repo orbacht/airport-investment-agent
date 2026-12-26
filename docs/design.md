@@ -2,7 +2,7 @@
 
 ## The problem
 
-An investor in airport modernization wants to know where renovation would pay off most, through more flights and passengers. No public source has airport costs, revenue, or gate and terminal capacity. So this agent does not claim to predict profit. It answers two questions that public data can support:
+An investor in airport modernization wants to know where renovation would pay off most, through more flights and passengers. No public source we found has airport costs, revenue or terminal capacity for all airports. So this agent does not claim to predict profit. It answers two questions that public data can support:
 
 1. **Where is the pressure?** A score from 0 to 100, computed by code.
 2. **Would construction relieve it?** A diagnosis of what limits growth: terminal, runway, regulation or weak demand.
@@ -42,6 +42,7 @@ We use a public API wherever a suitable one exists, and files only where none do
 
 - **APIs, when the snapshot is built:** the BTS airport summary gives passengers and seats, which drive growth, load factor and scale. The National Transportation Atlas Database gives FAA coordinates and runways.
 - **API, live in the chat:** the FAA status feed gives current delays and notices. It never changes a score or a rank. If it fails, the agent says that the status is unknown.
+- **Open map, when the gate table is built:** OpenStreetMap gives approximate gate counts. No official list covers all airports.
 - **Files:** routes, airlines, delays, airport categories, runway rates and terminal grants. We found no suitable public API for them. One for international routes exists, but it ends in June 2026 and has no domestic routes.
 
 Scores use a fixed snapshot because its sources change monthly or less often, and because it gives repeatable results. [Data sources](data-sources.md#public-apis-and-files) has every link, period and API we checked.
@@ -65,7 +66,9 @@ The page explains all this under "How to read the results". The guide, the Excel
 
 Rules run from the limit that money cannot fix to the one it can: a legal passenger limit, then runways or airspace, then weak demand, then the terminal.
 
-**"Terminal" is reached by elimination.** It means that demand is strong and nothing else explains the limit. It never has high confidence, and the agent says that it is inferred. Of 515 ranked airports, 106 get this result: 52 with medium and 54 with low confidence. FAA runway rates exist for only 34 airports, so elsewhere we rule out runways when the whole airport averages 10 flights an hour or fewer. One runway at San Diego handles 48 in poor weather.
+**"Terminal" is reached by elimination.** It means that demand is strong and nothing else explains the limit. It never has high confidence, and the agent says that it is inferred. Of 515 ranked airports, 106 get this result: 49 with medium and 57 with low confidence. FAA runway rates exist for only 34 airports, so elsewhere we rule out runways when the whole airport averages 10 flights an hour or fewer. One runway at San Diego handles 48 in poor weather.
+
+**Gate use can change this confidence, never the score, the rank or the limit.** We compare passengers and departures per gate with the middle airport of the same size. If both are 10% or more higher, confidence is medium. If both are 10% or more lower, it is low. The map can be wrong, so this applies only where a published gate count gives the same result. It raised 6 airports, such as Austin, and lowered 9, such as Appleton.
 
 The agent also shows terminal projects with an FAA grant since 2022. They are context, never part of the score: a grant can mean that the need is real, or that it is already partly met.
 
@@ -104,7 +107,7 @@ The code was written with an AI coding assistant, under the rules in `CLAUDE.md`
 
 ## What is uncertain
 
-- **Terminals:** no gate or terminal data. FAA grants show projects, not their status. Each candidate needs its own study.
+- **Terminals:** no source shows how full a terminal is. Gate counts are approximate, and averages hide peak hours. FAA grants show projects, not their status. Each candidate needs its own study.
 - **Runways:** use is an average over 16 hours, without private and military flights. FAA rates date from 2014 to 2019.
 - **Delays:** domestic flights of the larger US airlines only. 52 primary airports have no delay data.
 - **Unmet demand:** nobody measures people who did not fly. The agent gives signals, such as full routes, and says so.

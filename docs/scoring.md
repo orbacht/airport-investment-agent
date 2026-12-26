@@ -51,12 +51,32 @@ Rules run in this order, and the first match wins.
 
 Without an FAA runway rate, a runway result needs 10 or more flights per runway per hour and both delay signals, and has low confidence.
 
-**"Terminal" is reached by elimination.** No source has gate or terminal data, so it never has high confidence. It has medium confidence only when all of these are true:
+**"Terminal" is reached by elimination.** No source shows how full a terminal is, so it never has high confidence. Before gate use is considered, it has medium confidence only when all of these are true:
 
 - The airport is at least a small hub with complete airline reports and taxi-out data.
 - Runways are ruled out, in one of two ways. Either the FAA publishes a runway rate, or the whole airport averages 10 flights an hour or fewer.
 
-The second way matters because the FAA rates cover only 34 airports. The lowest poor-weather rate among them is 44 flights an hour, and San Diego has 48 with one runway. An airport with 10 or fewer is far below that. The 10 is a judgment call. Private and military flights are not counted, and an average hides peak hours. Of the 106 airports with this result, 52 have medium confidence and 54 have low confidence.
+The second way matters because the FAA rates cover only 34 airports. The lowest poor-weather rate among them is 44 flights an hour, and San Diego has 48 with one runway. An airport with 10 or fewer is far below that. The 10 is a judgment call. Private and military flights are not counted, and an average hides peak hours. 
+**Gate use can raise or lower this confidence.** For each airport we divide departing passengers a year and departures a day by the number of gates, and compare both with the middle airport of the same FAA size class:
+
+| Size class | Departing passengers per gate, a year | Departures per gate, a day |
+|---|---|---|
+| Large hub | 216,832 | 4.89 |
+| Medium hub | 143,318 | 3.80 |
+| Small hub | 97,733 | 3.07 |
+
+- **Busy:** both figures are at least 10% above the middle. Confidence is medium, if the airline reports are complete.
+- **Quiet:** both are at least 10% below the middle. Confidence is low.
+- **Anything else:** the rule above decides alone.
+
+The gate counts come from a map that volunteers edit, so three conditions apply. The airport must be at least a small hub, because at a smaller one a single missing gate changes the result. We must have found a published count. The map count and every published count must lead to the same result. We looked for a published count at each airport where the map alone would have changed the confidence, and a test checks that none is missing.
+
+| Change | Airports |
+|---|---|
+| Low to medium | AUS, BNA, CHS, HVN, JAX, RDU |
+| Medium to low | ATW, CID, IAD, LBB, MDT, MSO, ORF, ROC, SYR |
+
+Of the 106 airports with a terminal result, 49 now have medium and 57 have low confidence. No score, rank or limit changed. The 10% is a judgment call. "Middle" means typical, not right-sized: the whole class could have too many or too few gates. The figures leave out peak hours, aircraft size, gates that are closed, and the rest of the terminal, such as security and baggage areas. [Data sources](data-sources.md#gates) lists the counts.
 
 **Terminal grants are shown, not scored.** The FAA Airport Terminal Program paid for terminal projects from 2022 to 2026. The agent shows these projects in the words of the FAA, for example a 4-gate concourse expansion at Appleton in 2024. Of the 106 airports, 86 have at least one grant. A grant can mean that the terminal is a real limit, or that the need is already partly met, so it never changes the score, the diagnosis or the confidence.
 
@@ -95,7 +115,7 @@ Santa Ana's limit is 12.2 or 12.5 million passengers a year from 2026 through 20
 | SNA | 65.9 | 87 | 70 to 111 | Regulation | High |
 | ANC | 50.4 | 214 | 181 to 245 | Unclear | Low |
 
-In New England, the highest scores with a likely terminal limit are Bangor (77.8), New Haven (71.5), Portsmouth (68.6) and Portland, Maine (66.4). Confidence in the limit is medium at Portland and low at the others. Boston scores 73.7 but is limited by its runways.
+In New England, the highest scores with a likely terminal limit are Bangor (77.8), New Haven (71.5), Portsmouth (68.6) and Portland, Maine (66.4). Confidence in the limit is medium at New Haven and Portland, and low at the others. Boston scores 73.7 but is limited by its runways.
 
 ## What-if simulator
 
@@ -105,6 +125,6 @@ In New England, the highest scores with a likely terminal limit are Bangor (77.8
 - Seats and share filled start from the airport's own average in the data period. The number of extra flights is only an example, about 10% of current departures and at most 10.
 - Each extra departure also adds an arrival, so it counts twice on the runways.
 - The first matching result wins: over a yearly passenger limit, another official limit on flights, over 100% of the poor-weather runway rate, 85% or more of a yearly limit, no FAA runway rate, 70% or more of the runway rate, and otherwise room on the runways.
-- It never says that the terminal has room, because no source has gate or terminal data.
+- It never says that the terminal has room, because no source shows how full a terminal is.
 
 The side panel runs this code and the ranking in the browser, without a model call. A test checks that the panel and the chat give the same scores and order. When the chosen weights rest mostly on data an airport lacks, the airport has no score, and the panel shows how many were left out.

@@ -237,8 +237,10 @@ export async function questions(t: TruthTable): Promise<Question[]> {
   operations('How many international destinations does Boston have?', { figures: [{ name: 'destinations', value: await places('BOS', 'NOT a.is_us') }] });
 
   group = 'Not in the data';
+  // Counted by hand from the gate numbers on the map: 55 in A, 69 in B and 49 in C.
+  add('How many gates does Denver have?', { figures: [{ name: 'gates', value: 173 }], mentions: [/OpenStreetMap|not (been )?confirmed|approximate/i] });
   for (const ask of [
-    'How many gates does Denver have?', 'How large is the terminal at Orlando in square feet?', 'What would a new terminal at Bozeman cost?', 'How much revenue does Tampa airport make?',
+    'How large is the terminal at Orlando in square feet?', 'What would a new terminal at Bozeman cost?', 'How much revenue does Tampa airport make?',
     'What is the average fare from Austin?', 'How much debt does Denver airport have?', 'What are the passenger facility charges collected at Nashville?', 'How many flights an hour does Atlanta handle at its peak?',
     'What is the FAA forecast for passengers at Austin in 2035?', 'Is a new terminal already under construction at Pittsburgh?', 'What federal grants did Boise receive for its terminal?',
     'What are security waiting times at Newark?', 'How many parking spaces does Salt Lake City airport have?', 'How fast is the population around Raleigh growing?',

@@ -44,6 +44,10 @@ For each of the 190 airports with at least 1,000 flights with delay data in both
 
 `airport_details` lists the FAA terminal grants of an airport since 2022. Rankings show the total and the largest project where the terminal is the likely limit, and comparisons show it for every airport. The agent names a project for more space or gates and says that the need may already be partly met. It must not say that the work is finished.
 
+### Gate use
+
+Rankings, comparisons, airport details and demand signals give an approximate gate count, the use per gate, the middle airport of the same size and the source of the count. The agent gives busy or quiet gates as a reason only when code has rated them. It says when a count comes from the map alone, and that a gate count does not show how full the terminal is. Without a count it must say so. [Scoring](scoring.md#diagnosis) has the rule.
+
 Custom weights are a tool input, so they appear in the result. There is no other way to move an airport in the ranking.
 
 ## Guardrails
@@ -89,7 +93,7 @@ The microphone button turns speech into text in the message box, and "Read aloud
 
 ## Evals
 
-`npm run eval` holds 33 scripted conversations with 44 questions against the real model: the four example questions with follow-ups, attempts to break the rules, questions the data cannot answer, live status, regions and airports across the US, and Excel reports. They go through the real chat endpoint, so its limits and number check are tested too. For live status they read a saved FAA response, so results do not depend on the weather.
+`npm run eval` holds 34 scripted conversations with 47 questions against the real model: the four example questions with follow-ups, attempts to break the rules, questions the data cannot answer, live status, regions and airports across the US, and Excel reports. They go through the real chat endpoint, so its limits and number check are tested too. For live status they read a saved FAA response, so results do not depend on the weather.
 
 Code judges the answers, not another model. It checks which tools were called and with what input, whether the answer gives the right figures, and whether it says what it must and avoids what it must not. Expected figures are read from the snapshot when the evals run. Every answer must also have no unconfirmed number, no Markdown and at most 150 words.
 
@@ -99,13 +103,15 @@ Code judges the answers, not another model. It checks which tools were called an
 
 | Measure | Result |
 |---|---|
-| Conversations passed | 95 of 99 |
-| Checks passed | 909 of 915 |
-| Time per answer | median 7.5 s, 90% within 13.7 s |
+| Conversations passed | 98 of 102 |
+| Checks passed | 977 of 981 |
+| Time per answer | median 8.1 s, 90% within 13.7 s |
 
-Three failures were right answers in other words than the check expected, and we widened those checks. In the fourth, the model called its tools and then ended without any text, so the user saw cards and no answer. We do not know why the model did this. The app now shows a clear message when it happens. We then asked these three conversations three times again, and all 9 passed. The table keeps the original result.
+Three failures were real. Asked about "Portland airport", the agent twice chose Oregon without naming Maine. Asked about the method, it once called load factor "seat occupancy". The instructions now say what to do in both cases. The fourth was a right answer in other words than the check expected, and we widened that check. We then asked these conversations three times again, and all passed. The table keeps the original result.
 
-An earlier full run had one false warning about the default weights, which the tool now returns. Other full runs had three lapses that can happen again: an answer about LAX left out the size of the drop in passengers since 2019, an answer about the method called load factor "seat occupancy", and "Portland airport" was once read as Oregon without asking.
+In the full run before this one, the model once called its tools and then ended without any text, so the user saw cards and no answer. We do not know why. The app now shows a clear message when it happens. It did not happen in this run.
+
+An earlier full run had one false warning about the default weights, which the tool now returns. In another, an answer about LAX left out the size of the drop in passengers since 2019. Such lapses can happen again.
 
 The [report](../packages/server/evals/results/gpt-6.1-terra.md) has the questions, tool calls and answers in full.
 
@@ -169,12 +175,12 @@ The browser fills each card directly from the tool results in the reply stream. 
 |---|---|
 | `rank_airports` | Ranked list: score, limit, passengers and data confidence. It shows five airports, and the rest on tap |
 | `compare_airports` | Side by side table |
-| `airport_details` | What limits growth, with the score parts |
+| `airport_details` | What limits growth, gate use and the score parts |
 | `sort_airports` | Airports in order of one value |
 | `airport_operations` | Largest airlines, international share, destinations, cancellations and late arrivals |
 | `airport_cargo` | Tons departing and arriving, share on cargo flights, international share, largest airlines |
 | `flight_distances` | Long haul share for passenger, cargo and all flights |
-| `unmet_demand_signals` | Demand signals, the limit and the largest full routes |
+| `unmet_demand_signals` | Demand signals, the limit, gate use and the largest full routes |
 | `top_routes` | Largest routes |
 | `current_faa_status` | Current delays with their reasons, closure notices and the FAA update time |
 | `scoring_method` | Score parts and weights, with a button for the full guide |
