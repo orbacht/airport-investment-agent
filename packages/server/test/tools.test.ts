@@ -71,7 +71,27 @@ describe('finding airports', () => {
   });
 });
 
+it.each([
+  ['OHare', 'ORD'], ["O'Hare", 'ORD'], ['Saint Louis', 'STL'], ['St. Louis', 'STL'], ['Ft Lauderdale', 'FLL'], ['Maui', 'OGG'], ['NYC', 'JFK'], ['NYC airports', 'JFK'], ['Washington, DC', 'DCA'],
+])('finds %s', async (query, code) => {
+  expect((await run('find_airport', { query })).data[0].code).toBe(code);
+});
+
 describe('ranking options', () => {
+  it('lists up to 25 airports, and counts only those with a rank', async () => {
+    const r = await run('rank_airports', { limit: 25 });
+    expect(r.data.airports).toHaveLength(25);
+    expect(r.data.airportsRanked).toBe(r.data.airportsMatching);
+    expect((await run('airport_details', { code: 'SFO' })).data.airportsRanked).toBe(r.data.airportsRanked);
+  });
+
+  it('includes both when a region and states are given', async () => {
+    const count = async (input: object) => (await run('rank_airports', input)).data.airportsMatching;
+    expect(await count({ region: 'New England', states: ['NY'] })).toBe((await count({ region: 'New England' })) + (await count({ states: ['NY'] })));
+    const r = await run('report_options', { region: 'New England', states: ['NY'] });
+    expect(r.data.airportsText).toBe('all airports in New England, NY');
+  });
+
   it('filters by size and limit type', async () => {
     const r = await run('rank_airports', { minDepartingPassengers: 5_000_000, limitedBy: 'terminal', limit: 15 });
     for (const a of r.data.airports) {

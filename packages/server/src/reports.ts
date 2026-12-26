@@ -43,7 +43,8 @@ export interface Selection {
 
 /** Same filters for the ranking in the chat and for the report, so the two always agree. */
 export function selects(s: Selection): (a: ComponentScores) => boolean {
-  const places = s.region ? new Set<string>(REGIONS[s.region]) : s.states ? new Set(s.states) : null;
+  // A region and states together mean both, such as New England and New York.
+  const places = s.region || s.states ? new Set<string>([...(s.region ? REGIONS[s.region] : []), ...(s.states ?? [])]) : null;
   const codes = s.codes ? new Set(s.codes) : null;
   return (a) =>
     (!codes || codes.has(a.metrics.code)) &&
@@ -67,7 +68,7 @@ type Selected = ReturnType<typeof selectAirports>[number];
 /** Says in words which airports are chosen. The page puts this text in the user's next message. */
 export function describeSelection(s: Selection): string {
   const n = (value: number) => value.toLocaleString('en-US');
-  const where = s.codes ? `airports ${s.codes.join(', ')}` : s.region ? `airports in ${s.region}` : s.states ? `airports in ${s.states.join(', ')}` : 'US airports';
+  const where = s.codes ? `airports ${s.codes.join(', ')}` : s.region || s.states ? `airports in ${[s.region, ...(s.states ?? [])].filter(Boolean).join(', ')}` : 'US airports';
   return [
     s.top ? `the top ${s.top} ${where}` : s.codes ? where : `all ${where}`,
     s.minDepartingPassengers ? `with at least ${n(s.minDepartingPassengers)} departing passengers` : '',

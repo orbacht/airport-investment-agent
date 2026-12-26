@@ -24,6 +24,9 @@ const Weights = z
 const NewWeights = Weights.describe(`Relative importance of each score part. Use only when the user asks for other weights. The defaults are growth ${DEFAULT_WEIGHTS.growth}, loadFactor ${DEFAULT_WEIGHTS.loadFactor}, congestion ${DEFAULT_WEIGHTS.congestion}, scale ${DEFAULT_WEIGHTS.scale}. Keep the default for every part the user does not mention: growth twice as important is growth ${DEFAULT_WEIGHTS.growth * 2} and the rest unchanged.`,
 );
 
+/** Most airports in one list. The Excel report has no such limit. */
+const MAX_LISTED = 25;
+
 const State = z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, 'Use a two-letter state code.');
 
 const Region = z.enum(Object.keys(REGIONS) as [keyof typeof REGIONS]);
@@ -130,21 +133,22 @@ export function createTools(data: AirportData, reports = new ReportStore()) {
         'Rank US airports by the opportunity score. Filter by region, states, size or what limits growth. For terminal expansion questions, do not filter by limit: show the ranking and explain what limits each airport. For one measured value, such as the largest or most delayed airports, use sort_airports. For congestion as a whole, set the weight of congestion to 100 and the others to 0.',
       inputSchema: z.object({
         region: Region.optional(),
-        states: z.array(State).min(1).max(56).optional().describe('Two-letter state codes. Use for any region other than New England.'),
+        states: z.array(State).min(1).max(56).optional().describe('Two-letter state codes. Use for any region other than New England. With region, airports in either are included.'),
         limitedBy: Limit.optional(),
         minDepartingPassengers: z.number().int().min(0).max(100_000_000).optional().describe('Leave out small airports. Tell the user when you use it.'),
         weights: NewWeights.optional(),
-        limit: z.number().int().min(1).max(15).default(8),
+        limit: z.number().int().min(1).max(MAX_LISTED).default(8),
       }),
       execute: async ({ region, states, limitedBy, minDepartingPassengers = 0, weights = DEFAULT_WEIGHTS, limit }) => {
-        const matching = rankAirports(data.scored, weights).filter(selects({ region, states, limitedBy, minDepartingPassengers }));
+        const ranked = rankAirports(data.scored, weights);
+        const matching = ranked.filter(selects({ region, states, limitedBy, minDepartingPassengers }));
         if (matching.length === 0) return fail('No scored airport matches these filters.');
         const stability = new Map(rankStability(data.scored, weights).map((s) => [s.code, s]));
         return done(
           {
             weights,
             rankIsNational: true,
-            airportsRanked: data.scored.length,
+            airportsRanked: ranked.length,
             airportsMatching: matching.length,
             airports: matching.slice(0, limit).map((a, i) => {
               const s = stability.get(a.metrics.code);
@@ -166,7 +170,7 @@ export function createTools(data: AirportData, reports = new ReportStore()) {
         region: Region.optional(),
         states: z.array(State).min(1).max(56).optional(),
         minDepartingPassengers: z.number().int().min(0).max(100_000_000).optional().describe('Leave out small airports. Tell the user when you use it.'),
-        limit: z.number().int().min(1).max(15).default(8),
+        limit: z.number().int().min(1).max(MAX_LISTED).default(8),
       }),
       execute: async ({ measure, order, region, states, minDepartingPassengers = 0, limit }) => {
         const { label, unit, value } = MEASURES[measure];
@@ -221,7 +225,8 @@ export function createTools(data: AirportData, reports = new ReportStore()) {
         const result = scoredAirport(code);
         if (!result.ok) return result;
         const { airport, score } = result;
-        const ranked = rankAirports(data.scored).find((a) => a.metrics.code === airport.code);
+        const ranking = rankAirports(data.scored);
+        const ranked = ranking.find((a) => a.metrics.code === airport.code);
         const stability = rankStability(data.scored).find((s) => s.code === airport.code);
         const caveats: string[] = [CAVEATS.method, CAVEATS.screening, CAVEATS.terminal, CAVEATS.onTime, CAVEATS.segments, CAVEATS.shutdown, CAVEATS.runwayLength];
         if (score.metrics.missingReportsPct > 2) caveats.push(CAVEATS.gaps);
@@ -230,7 +235,7 @@ export function createTools(data: AirportData, reports = new ReportStore()) {
             ...details(score, ranked?.score ?? null),
             weights: DEFAULT_WEIGHTS,
             nationalRank: ranked?.rank ?? null,
-            airportsRanked: data.scored.length,
+            airportsRanked: ranking.length,
             rankRangeIfWeightsShift: stability ? { best: stability.bestRank, worst: stability.worstRank } : null,
             runwayLengths: await data.runways(airport.code),
             departingPassengersByYear: await data.years(airport.code),

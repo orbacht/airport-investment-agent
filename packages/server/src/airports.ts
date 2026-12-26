@@ -80,6 +80,21 @@ const STATES: Record<string, string> = {
   VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming', GU: 'Guam', VI: 'Virgin Islands', AS: 'American Samoa', MP: 'Northern Mariana Islands',
 };
 
+/** Names people use that are in no airport name, city or state. */
+const NICKNAMES: Record<string, readonly string[]> = {
+  nyc: ['JFK', 'EWR', 'LGA'],
+  'new york city': ['JFK', 'EWR', 'LGA'],
+  'washington dc': ['DCA', 'IAD', 'BWI'],
+  'bay area': ['SFO', 'OAK', 'SJC'],
+  'silicon valley': ['SJC'],
+  maui: ['OGG', 'JHM', 'HNM'],
+};
+const SHORT_WORDS: Record<string, string> = { saint: 'st', ft: 'fort', mt: 'mount' };
+
+/** Lower-case words without punctuation, so that "O'Hare" equals "OHare" and "Saint Louis" equals "St. Louis". */
+const searchWords = (text: string) =>
+  text.toLowerCase().replace(/['’]/g, '').split(/[^a-z0-9]+/).filter(Boolean).map((w) => SHORT_WORDS[w] ?? w);
+
 const within = (w: { from: string; to: string }) => `year::INTEGER * 100 + month BETWEEN ${w.from.replace('-', '')} AND ${w.to.replace('-', '')}`;
 const inWindow = within(WINDOW);
 
@@ -145,12 +160,14 @@ export class AirportData {
 
   /** Every word must appear in the code, name, city or state. Scored airports come first, largest first. */
   search(text: string, limit: number): Airport[] {
-    const words = text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+    const words = searchWords(text);
     if (words.length === 0) return [];
+    const nickname = NICKNAMES[words.filter((w) => w !== 'airport' && w !== 'airports').join(' ')];
+    if (nickname) return nickname.flatMap((code) => this.byCode(code) ?? []).slice(0, limit);
     const size = new Map(this.scored.map((s) => [s.metrics.code, s.metrics.passengers ?? 0]));
     return [...this.#airports.values()]
       .filter((a) => {
-        const text = `${a.code} ${a.name} ${a.city ?? ''} ${a.state ?? ''} ${STATES[a.state ?? ''] ?? ''}`.toLowerCase();
+        const text = searchWords(`${a.code} ${a.name} ${a.city ?? ''} ${a.state ?? ''} ${STATES[a.state ?? ''] ?? ''}`).join(' ');
         return a.isUs && words.every((w) => text.includes(w));
       })
       .sort((a, b) => (size.get(b.code) ?? -1) - (size.get(a.code) ?? -1) || a.code.localeCompare(b.code))
