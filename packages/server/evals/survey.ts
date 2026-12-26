@@ -1,5 +1,5 @@
 /**
- * Asks the real model 200 different questions and marks the answers against figures worked out
+ * Asks the real model 210 different questions and marks the answers against figures worked out
  * separately from the raw data (truth.ts).
  *
  *   npm run survey               all questions, about 15 minutes because of the model's token limit

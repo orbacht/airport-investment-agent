@@ -16,7 +16,7 @@ export interface SurveyRecord {
 export async function writeSurveyReport(records: readonly SurveyRecord[], model: string): Promise<string> {
   const sorted = [...records].sort((a, b) => a.id - b.id);
   const lines = [
-    `# Survey of 200 questions: ${model}`,
+    `# Survey of ${records.length} questions: ${model}`,
     '',
     `Written by \`npm run survey\` on ${new Date().toISOString().slice(0, 10)}. The answers are the model's own words. "Correct figures" were worked out from the raw data without the agent's tools. A flag means that a pattern did not match, so a person should read the answer.`,
     '',

@@ -51,7 +51,7 @@ Thresholds are judgment calls too. We moved each by 10%. Most changes affect at 
 | Data cleaning, scores, ranks, diagnosis, percentages, simulator | Code |
 | Cards, follow-up buttons, sliders, map, Excel reports | Code |
 
-The model is `gpt-6.1-terra` on Azure OpenAI. It has twelve typed tools with checked inputs. It cannot run SQL or reach the internet. After each answer, code compares every number with the tool results. The page marks any number it cannot confirm.
+The model is `gpt-6.1-terra` on Azure OpenAI. It has thirteen typed tools with checked inputs. It cannot run SQL or reach the internet. After each answer, code compares every number with the tool results. The page marks any number it cannot confirm.
 
 We test it with scripted conversations against the real model: the four example questions with follow-ups, attempts to break the rules, and questions the data cannot answer. Code checks the answers against figures read from the data. Results are in [Agent](agent.md#evals).
 

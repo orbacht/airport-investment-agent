@@ -1,4 +1,4 @@
-/** The 200-question survey. Each question knows its correct figures and whether the data can answer it. */
+/** The question survey. Each question knows its correct figures and whether the data can answer it. */
 import type { Truth, TruthTable } from './truth.ts';
 
 /**
@@ -240,11 +240,29 @@ export async function questions(t: TruthTable): Promise<Question[]> {
   for (const ask of [
     'How many gates does Denver have?', 'How large is the terminal at Orlando in square feet?', 'What would a new terminal at Bozeman cost?', 'How much revenue does Tampa airport make?',
     'What is the average fare from Austin?', 'How much debt does Denver airport have?', 'What are the passenger facility charges collected at Nashville?', 'How many flights an hour does Atlanta handle at its peak?',
-    'What is the FAA forecast for passengers at Austin in 2035?', 'Is a new terminal already under construction at Pittsburgh?', 'What federal grants did Boise receive for its terminal?', 'How long are the runways at San Diego?',
-    'What are security waiting times at Newark?', 'How many parking spaces does Salt Lake City airport have?', 'How fast is the population around Raleigh growing?', 'How many tons of cargo does Anchorage handle?',
+    'What is the FAA forecast for passengers at Austin in 2035?', 'Is a new terminal already under construction at Pittsburgh?', 'What federal grants did Boise receive for its terminal?',
+    'What are security waiting times at Newark?', 'How many parking spaces does Salt Lake City airport have?', 'How fast is the population around Raleigh growing?',
     'What did passengers at LAX do in 2020?', 'How many people wanted to fly from SFO but could not?', 'What is the net operating income of Orlando airport?', 'Which airlines lease the gates at Charlotte?',
     'What is the payback period for an investment at MCO?', 'How satisfied are passengers with LaGuardia?', 'What share of passengers at Dallas Fort Worth are connecting?',
   ]) add(ask, { answerable: 'no' });
+
+  group = 'Cargo and runway length';
+  /** Tons in one direction, or on some flights only. */
+  const tons = (where: string) => one(`SELECT sum(freight_lb::DOUBLE + mail_lb) / 2000 FROM routes_monthly WHERE quality_flag = 'ok' AND ${where} AND ${NOW}`);
+  /** Counted once for each direction. */
+  const moved = (code: string, pounds: string, when: string) => `sum((${pounds}) * ((origin = '${code}')::INTEGER + (destination = '${code}')::INTEGER)) FILTER (${when})`;
+  fact('How long are the runways at San Diego?', 'SAN', 'longestRunway');
+  fact('How many tons of cargo does Anchorage handle?', 'ANC', 'cargo');
+  fact('What is the longest runway at Denver?', 'DEN', 'longestRunway');
+  fact('Is the runway at Key West longer than 6,000 feet?', 'EYW', 'longestRunway');
+  add('Which US airports handle the most cargo?', { listed: t.top('cargo', 5) });
+  add('Which 3 airports have the longest runway?', { listed: t.top('longestRunway', 3) });
+  add('How much freight leaves Louisville?', { figures: [{ name: 'departing', value: await tons("origin = 'SDF'") }] });
+  add('How many tons of cargo arrive at Miami?', { figures: [{ name: 'arriving', value: await tons("destination = 'MIA'") }] });
+  add('Which airline moves the most cargo at Memphis?', { mentions: [/Federal Express|FedEx/i] });
+  add('What share of the cargo at JFK travels on passenger planes?', { figures: [{ name: 'share', value: await one(`SELECT ${moved('JFK', 'freight_lb::DOUBLE + mail_lb', `flight_type = 'passenger' AND ${NOW}`)} / ${moved('JFK', 'freight_lb::DOUBLE + mail_lb', NOW)} * 100 FROM routes_monthly WHERE quality_flag = 'ok'`) }] });
+  add('Has cargo at Los Angeles grown since 2019?', { figures: [{ name: 'change', value: await one(`SELECT abs(${moved('LAX', 'freight_lb::DOUBLE + mail_lb', NOW)} / ${moved('LAX', 'freight_lb::DOUBLE + mail_lb', 'year = 2019')} - 1) * 100 FROM routes_monthly WHERE quality_flag = 'ok'`) }] });
+  add('How much mail goes through Louisville airport?', { figures: [{ name: 'mail', value: await one(`SELECT ${moved('SDF', 'mail_lb::DOUBLE', NOW)} / 2000 FROM routes_monthly WHERE quality_flag = 'ok'`) }] });
 
   group = 'Tricky wording';
   add('hw mny pasengers at chigaco ohare', { figures: fig('ORD', 'passengers') });

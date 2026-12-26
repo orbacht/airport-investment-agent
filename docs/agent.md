@@ -10,13 +10,14 @@ All tools are in `packages/server/src/tools.ts`. Inputs are checked with Zod, an
 |---|---|
 | `find_airport` | Find an airport by code, name, city or state; explain airports that are not scored |
 | `rank_airports` | Rank by score, with filters for region, states, size and growth limit, and optional weights |
-| `sort_airports` | List airports by one measured value, such as size, growth, seats filled, late departures or taxi-out time |
+| `sort_airports` | List airports by one measured value, such as size, growth, seats filled, late departures, taxi-out time, cargo weight or longest runway |
 | `compare_airports` | 2 to 5 airports side by side |
-| `airport_details` | Score, measured values, growth limit with evidence, passengers by year, nearby relievers |
+| `airport_details` | Score, measured values, growth limit with evidence, length of each runway, passengers by year, nearby relievers |
 | `flight_distances` | Share of departures over each distance, for passenger, cargo and all flights |
 | `unmet_demand_signals` | How full flights are, by route and month, and what limits growth |
 | `top_routes` | Largest passenger routes |
 | `airport_operations` | Airlines, international share, destinations, passengers by month, cancellations, late arrivals, delay causes, earlier years |
+| `airport_cargo` | Tons of freight and mail in and out, share on cargo and passenger flights, change over time, largest airlines and destinations |
 | `scoring_method` | How the ranking works and how to read it |
 | `report_options` | Form with the data a report can hold |
 | `create_excel_report` | Create the Excel file |
@@ -79,10 +80,10 @@ Code judges the answers, not another model. It checks which tools were called an
 | Measure | Result |
 |---|---|
 | Conversations passed | 70 of 72 |
-| Checks passed | 633 of 636 |
-| Time per answer | Median 5.7 s, 90% within 9.8 s |
+| Checks passed | 634 of 636 |
+| Time per answer | Median 4.2 s, 90% within 9.2 s |
 
-In both failures the answer was right but not as complete or as worded as the check wants. One run of the LAX and Santa Ana question gave the congestion scores and not the taxi-out minutes. One answer said that an airport is "not included in the ranking" where the check looks for "not scored". Earlier full runs had two real lapses that can happen again: an answer about LAX left out the drop in passengers since 2019, and "Portland airport" was once read as Oregon without asking.
+In both failures the conclusion was right. One of three answers about expanding the LAX terminal said that traffic is below 2019 but left out the figure, which has also happened in earlier runs. One answer about the method called load factor "seat occupancy", which the check does not accept. An earlier run had one more real lapse that can happen again: "Portland airport" was once read as Oregon without asking.
 
 The [report](../packages/server/evals/results/gpt-6.1-terra.md) has the questions, tool calls and answers in full.
 
@@ -100,7 +101,7 @@ We ran the evals, read the answers, fixed what was wrong and ran them again.
 
 ### Survey of 200 questions
 
-`npm run survey` asks 200 different single questions and compares the answers with figures calculated from the raw data by separate code (`evals/truth.ts`), which does not use the agent's tools or the scoring package. That code also gives the same score, rank and measures as the app for all 516 airports. We then read all 400 answers from two runs, because a pattern cannot judge a sentence.
+`npm run survey` asks different single questions, first 200 and now 210, and compares the answers with figures calculated from the raw data by separate code (`evals/truth.ts`), which does not use the agent's tools or the scoring package. That code also gives the same score, rank and measures as the app for all 516 airports. We then read all answers from each full run, because a pattern cannot judge a sentence.
 
 | Result | First run | After the fixes |
 |---|---|---|
@@ -119,7 +120,9 @@ What we fixed:
 - "Burlington, Vermont" and the code KBOS were not found.
 - The number check warned about "12 months" and "1 million", which are correct.
 
-The fixes were made for these questions, so 200 of 200 does not predict the result for new ones. The 24 conversations above were not used for these fixes. The [report](../packages/server/evals/results/survey-gpt-6.1-terra.md) has every question and answer of the second run. Each run also writes a full trace with tool results to `evals/traces`, which stays out of git. We did not use a tracing service, because it would add an outside account or several extra services. [Data sources](data-sources.md#data-we-do-not-have) lists where the missing data could come from.
+Later we loaded cargo weight and runway length. Two questions moved from "not in the data" to answerable, and ten new ones were added. In a third full run all 210 answers were correct, 21 of them a correct "not available". The patterns flagged two answers about full flights that left out the airport's average; both were right. A trial run of the new questions had one false "not available", the share of cargo on passenger planes, which the tool now gives.
+
+The fixes were made for these questions, so a full score does not predict the result for new ones. The 24 conversations above were not used for these fixes. The [report](../packages/server/evals/results/survey-gpt-6.1-terra.md) has every question and answer of the third run. Each run also writes a full trace with tool results to `evals/traces`, which stays out of git. We did not use a tracing service, because it would add an outside account or several extra services. [Data sources](data-sources.md#data-we-do-not-have) lists where the missing data could come from.
 
 ### Limits of the evals
 
@@ -138,6 +141,7 @@ The browser fills each card directly from the tool results in the reply stream. 
 | `airport_details` | What limits growth, with the score parts |
 | `sort_airports` | Airports in order of one value |
 | `airport_operations` | Largest airlines, international share, destinations, cancellations and late arrivals |
+| `airport_cargo` | Tons departing and arriving, share on cargo flights, international share, largest airlines |
 | `flight_distances` | Long haul share for passenger, cargo and all flights |
 | `unmet_demand_signals` | Demand signals, the limit and the largest full routes |
 | `top_routes` | Largest routes |

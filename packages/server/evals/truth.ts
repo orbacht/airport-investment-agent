@@ -1,5 +1,5 @@
 /**
- * Correct answers for the 200-question survey, worked out straight from the snapshot. It does not use
+ * Correct answers for the question survey, worked out straight from the snapshot. It does not use
  * the agent's tools or the scoring package, so a mistake there shows up as a wrong answer here.
  */
 import { DuckDBInstance } from '@duckdb/node-api';
@@ -17,6 +17,9 @@ export interface Truth {
   late: number | null;
   taxi: number | null;
   runways: number | null;
+  longestRunway: number | null;
+  /** Freight and mail in tons of 2,000 pounds, both directions. */
+  cargo: number | null;
   score: number | null;
   rank: number | null;
 }
@@ -26,6 +29,11 @@ const BEFORE = '(year::INTEGER * 100 + month BETWEEN 202410 AND 202509)';
 
 const FACTS = `
 SELECT a.code, a.state, a.tier::INTEGER AS tier, a.hub_size AS hub, a.runway_count::INTEGER AS runways,
+  (SELECT max(length_ft)::DOUBLE FROM runways w WHERE w.airport = a.code) AS "longestRunway",
+  -- A sightseeing or returned flight departs and arrives at the same airport, so its cargo counts in both directions.
+  (SELECT sum((freight_lb::DOUBLE + mail_lb) * ((origin = a.code)::INTEGER + (destination = a.code)::INTEGER))
+     * CASE WHEN bool_or(origin = a.code) AND bool_or(destination = a.code) THEN 1 END / 2000 FROM routes_monthly m
+   WHERE a.code IN (m.origin, m.destination) AND quality_flag = 'ok' AND ${NOW}) AS cargo,
   r.passengers::DOUBLE AS passengers, r.flights::DOUBLE AS flights, (r.passengers / r.seats * 100)::DOUBLE AS "loadFactor",
   ((r.passengers - r.before) / nullif(r.before, 0) * 100)::DOUBLE AS growth,
   ((r.passengers - r.y2019) / nullif(r.y2019, 0) * 100)::DOUBLE AS "since2019",
@@ -68,7 +76,7 @@ export class TruthTable {
   }
 
   /** Codes ordered by one value, highest first. */
-  top(field: 'score' | 'passengers' | 'late' | 'taxi' | 'loadFactor' | 'growth' | 'since2019', count: number, where: (t: Truth) => boolean = () => true): string[] {
+  top(field: 'score' | 'passengers' | 'late' | 'taxi' | 'loadFactor' | 'growth' | 'since2019' | 'cargo' | 'longestRunway', count: number, where: (t: Truth) => boolean = () => true): string[] {
     return this.rows
       .filter((r) => r[field] !== null && where(r))
       .sort((a, b) => (b[field] ?? 0) - (a[field] ?? 0) || (a.code < b.code ? -1 : 1))
