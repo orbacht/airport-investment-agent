@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { unverifiedNumbers } from '../src/numbers.ts';
 
-const results = [{ passengers: 26_533_417, growth: -4.8, load: 81.5, period: '2025-10 to 2026-09', airports: [{ rank: 11 }, { rank: 20 }] }];
+const results = [{ passengers: 26_533_417, growth: -4.8, load: 81.5, period: '2025-09 to 2026-08', airports: [{ rank: 11 }, { rank: 20 }] }];
 const check = (answer: string, user = '') => unverifiedNumbers(answer, results, user);
 
 describe('unverifiedNumbers', () => {
@@ -9,7 +9,7 @@ describe('unverifiedNumbers', () => {
     'SFO had 26,533,417 departing passengers.',
     'SFO had about 26.5 million passengers, or 27 million rounded.',
     'Traffic fell 4.8%, and flights were 82% full.',
-    'Data covers October 2025 to September 2026.',
+    'Data covers September 2025 to August 2026.',
     'It ranks 11th. The list has 2 airports.',
     'About 26,500,000 passengers.',
     'For all 4, the limit is inferred. These 3 need a visit.',

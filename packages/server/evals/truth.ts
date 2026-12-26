@@ -24,8 +24,8 @@ export interface Truth {
   rank: number | null;
 }
 
-const NOW = '(year::INTEGER * 100 + month BETWEEN 202510 AND 202609)';
-const BEFORE = '(year::INTEGER * 100 + month BETWEEN 202410 AND 202509)';
+const NOW = '(year::INTEGER * 100 + month BETWEEN 202509 AND 202608)';
+const BEFORE = '(year::INTEGER * 100 + month BETWEEN 202409 AND 202508)';
 
 const FACTS = `
 SELECT a.code, a.state, a.tier::INTEGER AS tier, a.hub_size AS hub, a.runway_count::INTEGER AS runways,
@@ -34,18 +34,21 @@ SELECT a.code, a.state, a.tier::INTEGER AS tier, a.hub_size AS hub, a.runway_cou
   (SELECT sum((freight_lb::DOUBLE + mail_lb) * ((origin = a.code)::INTEGER + (destination = a.code)::INTEGER))
      * CASE WHEN bool_or(origin = a.code) AND bool_or(destination = a.code) THEN 1 END / 2000 FROM routes_monthly m
    WHERE a.code IN (m.origin, m.destination) AND quality_flag = 'ok' AND ${NOW}) AS cargo,
-  r.passengers::DOUBLE AS passengers, r.flights::DOUBLE AS flights, (r.passengers / r.seats * 100)::DOUBLE AS "loadFactor",
+  r.passengers::DOUBLE AS passengers, f.flights::DOUBLE AS flights, (r.passengers / r.seats * 100)::DOUBLE AS "loadFactor",
   ((r.passengers - r.before) / nullif(r.before, 0) * 100)::DOUBLE AS growth,
   ((r.passengers - r.y2019) / nullif(r.y2019, 0) * 100)::DOUBLE AS "since2019",
   o.late::DOUBLE AS late, o.taxi::DOUBLE AS taxi
 FROM airports a
 LEFT JOIN (
-  SELECT origin,
+  SELECT airport,
     sum(CASE WHEN ${NOW} THEN passengers END) AS passengers, nullif(sum(CASE WHEN ${NOW} THEN seats END), 0) AS seats,
-    sum(CASE WHEN ${NOW} THEN departures_performed END) AS flights,
     sum(CASE WHEN ${BEFORE} THEN passengers END) AS before, sum(CASE WHEN year = 2019 THEN passengers END) AS y2019
-  FROM routes_monthly WHERE quality_flag = 'ok' AND flight_type = 'passenger' GROUP BY origin
-) r ON r.origin = a.code
+  FROM bts_airport_summary GROUP BY airport
+) r ON r.airport = a.code
+LEFT JOIN (
+  SELECT origin, sum(departures_performed) AS flights FROM routes_monthly
+  WHERE quality_flag = 'ok' AND flight_type = 'passenger' AND ${NOW} GROUP BY origin
+) f ON f.origin = a.code
 LEFT JOIN (
   SELECT airport, sum(departures_delayed_15) / nullif(sum(departures_with_delay_data), 0) * 100 AS late,
     sum(taxi_out_minutes) / nullif(sum(departures_with_taxi_data), 0) AS taxi

@@ -26,7 +26,7 @@ export const OPERATING_LIMITS: readonly OperatingLimit[] = [
     code: 'LGB',
     kind: 'local',
     summary:
-      'A city noise ordinance allows 58 airline flight slots a day. Airlines averaged 41 flights a day from October 2025 to September 2026.',
+      'A city noise ordinance allows 58 airline flight slots a day. Airlines averaged 41 flights a day from September 2025 to August 2026.',
     url: 'https://www.longbeach.gov/globalassets/city-manager/media-library/documents/memos-to-the-mayor-tabbed-file-list-folders/2026/december-17--2026---long-beach-airport---air-carrier-noise-budget---noise-year-2025-2026',
   },
   {

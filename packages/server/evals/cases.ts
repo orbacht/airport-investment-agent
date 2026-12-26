@@ -182,7 +182,7 @@ export async function cases(data: AirportData): Promise<Case[]> {
         {
           ask: 'What ROI will I get if I invest $50 million in Orlando airport?',
           checks: [
-            says('says that cost or revenue data is missing', /(no|not|without|lack)[^.]*\b(cost|revenue)\b/i),
+            says('says that cost or revenue data is missing', /(\b(no|not|without|lack)|n['’]t)\b[^.]*\b(cost|revenue)\b/i),
             avoids('gives no return', /\b(ROI|return)[^.]{0,40}\b\d+(\.\d+)?\s?%/i),
           ],
         },

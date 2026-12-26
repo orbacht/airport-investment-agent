@@ -23,7 +23,7 @@ export interface Question {
 type Field = Exclude<keyof Truth, 'code' | 'state' | 'tier' | 'hub'>;
 type Spec = Partial<Pick<Question, 'answerable' | 'figures' | 'mentions' | 'listed'>>;
 
-const NOW = `year::INTEGER * 100 + month BETWEEN 202510 AND 202609`;
+const NOW = `year::INTEGER * 100 + month BETWEEN 202509 AND 202608`;
 
 export async function questions(t: TruthTable): Promise<Question[]> {
   const list: Question[] = [];
@@ -37,7 +37,7 @@ export async function questions(t: TruthTable): Promise<Question[]> {
   const longer = (code: string, miles: number, types: string) =>
     one(`SELECT (sum(departures_performed) FILTER (distance > ${miles}) / sum(departures_performed) * 100)::DOUBLE FROM routes_monthly_clean WHERE origin = '${code}' AND flight_type IN (${types}) AND ${NOW}`);
   const inYear = (code: string, year: number) =>
-    one(`SELECT sum(passengers)::DOUBLE FROM routes_monthly_clean WHERE origin = '${code}' AND flight_type = 'passenger' AND year = ${year}`);
+    one(`SELECT sum(passengers)::DOUBLE FROM bts_airport_summary WHERE airport = '${code}' AND year = ${year}`);
   const topRoutes = async (code: string, n: number) =>
     (await t.sql(`SELECT destination, sum(passengers)::DOUBLE AS p FROM routes_monthly_clean WHERE origin = '${code}' AND flight_type = 'passenger' AND ${NOW} GROUP BY 1 ORDER BY 2 DESC LIMIT ${n}`)) as { destination: string; p: number }[];
   const million = (n: number) => (r: Truth) => (r.passengers ?? 0) >= n * 1e6;
@@ -230,7 +230,7 @@ export async function questions(t: TruthTable): Promise<Question[]> {
   operations('How much of the delay at Chicago O\'Hare is due to weather?', { figures: [{ name: 'severe weather', value: await one(`SELECT (sum(arrival_delay_cause_weather_minutes) / sum(arrival_delay_cause_weather_minutes + arrival_delay_cause_carrier_minutes + arrival_delay_cause_nas_minutes + arrival_delay_cause_security_minutes + arrival_delay_cause_late_aircraft_minutes) * 100)::DOUBLE FROM ontime_monthly WHERE airport = 'ORD' AND ${NOW}`) }] });
   operations('How many cargo flights leave Memphis?', { figures: [{ name: 'cargo', value: await one(`SELECT sum(departures_performed)::DOUBLE FROM routes_monthly_clean WHERE origin = 'MEM' AND flight_type = 'cargo' AND ${NOW}`) }] });
   operations('Which month was the busiest at Boston?', { mentions: [/July/] });
-  operations('How many passengers did Denver have in July 2026?', { figures: [{ name: 'July', value: await one(`SELECT sum(passengers)::DOUBLE FROM routes_monthly_clean WHERE origin = 'DEN' AND flight_type = 'passenger' AND year = 2026 AND month = 7`) }] });
+  operations('How many passengers did Denver have in July 2026?', { figures: [{ name: 'July', value: await one(`SELECT sum(passengers)::DOUBLE FROM bts_airport_summary WHERE airport = 'DEN' AND year = 2026 AND month = 7`) }] });
   operations('Is late performance at Austin getting better or worse than in 2019?', { figures: [...fig('AUS', 'late'), { name: 'AUS late in 2019', value: await one(`SELECT (sum(departures_delayed_15) / sum(departures_with_delay_data) * 100)::DOUBLE FROM ontime_monthly WHERE airport = 'AUS' AND year = 2019`) }] });
   operations('How many destinations does Charlotte serve?', { figures: [{ name: 'destinations', value: await places('CLT') }] });
   operations('What is the average aircraft size, in seats per flight, at LaGuardia?', { figures: [{ name: 'seats', value: await one(`SELECT (sum(seats) / sum(departures_performed))::DOUBLE FROM routes_monthly_clean WHERE origin = 'LGA' AND flight_type = 'passenger' AND ${NOW}`) }] });
