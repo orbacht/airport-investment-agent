@@ -86,7 +86,7 @@ export function Chat({ code, onBadCode, panel }: { code: string; onBadCode: () =
   };
 
   return (
-    <div className="flex min-h-0 flex-1 lg:grid lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)] lg:gap-6">
+    <div className="flex min-h-0 flex-1 lg:grid lg:grid-cols-[minmax(0,7fr)_minmax(22rem,3fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-6">
     <div className="flex min-w-0 flex-1 flex-col">
       <main className="-mr-3 flex-1 [container-type:size] space-y-4 overflow-y-auto py-5 pr-3 max-lg:[&>*]:mx-auto max-lg:[&>*]:max-w-3xl">
         {messages.length === 0 && (

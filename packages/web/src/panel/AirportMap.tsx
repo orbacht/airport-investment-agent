@@ -68,7 +68,7 @@ export default function AirportMap(props: { data: PanelData; selected: PanelAirp
           <button key={v.label} type="button" className={chip} onClick={() => map.current?.fitBounds(v.bounds, { padding: 12, duration: 0 })}>{v.label}</button>
         ))}
       </div>
-      <div className="h-80 overflow-hidden lg:h-[55dvh] rounded-xl border border-line" role="region" aria-label="Map of US airports">
+      <div className="h-80 overflow-hidden rounded-xl border border-line" role="region" aria-label="Map of US airports">
         {failed ? (
           <p role="alert" className="p-4 text-sm">The map cannot be shown in this browser. The ranking has the same airports.</p>
         ) : (
