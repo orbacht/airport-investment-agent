@@ -111,21 +111,3 @@ The code was written with an AI coding assistant, under the rules in `CLAUDE.md`
 | Excel files in memory for 10 minutes | No storage account, and nothing to clean up | A restart removes files early |
 | Voice through the browser, not a speech model | No extra cost, key or server code | Quality depends on the browser, and some send audio to an online service |
 | One container, open to anyone with the link | Simple, cheap and easy to review | No user accounts or saved chats. One replica only. A stranger can use up the 300 chats of a day |
-
-## Limits and their reasons
-
-| Limit | Reason | What it means for the results |
-|---|---|---|
-| No profit forecast | We found no public source with costs and revenue of all airports | The score shows opportunity, not profit |
-| No measure of how crowded a terminal is | We found no public source for it | A terminal limit is a conclusion from other evidence. It never has high confidence, and each candidate needs its own study |
-| Gate counts are approximate | No official list covers all airports, and volunteers edit the map we use | They change the confidence only where a published count agrees |
-| Delays, taxi times and parked aircraft cover domestic flights only | The BTS on-time files are the only source we found with times of single flights. They hold only domestic flights of the larger US airlines | This affects congestion, 25 of the 100 points, and part of the runway check. Passengers, load factor and scale include international flights. 52 primary airports have no delay data |
-| Parked aircraft are shown at 81 hubs only | Elsewhere there is no gate count, the airport is too small, the two sources do not fit, or less than 80% of flights are in the on-time files | Other airports get "not available" |
-| Runway use is an average over 16 hours | The route data has monthly totals of airline flights, without hours or private and military flights | Real use at peak hours is higher |
-| FAA runway rates for 34 airports, from 2014 to 2019 | These are the only profiles we found | Elsewhere a simpler rule applies, and a runway result has low confidence |
-| Unmet demand is not measured | We found no source that counts people who did not fly | The agent gives only signs of demand, and says so |
-| Scores stop at August 2026 | BTS publishes two to three months late, and the snapshot is fixed | Only the FAA status covers today, and it never changes a score |
-| Temporary problems are not removed | The data shows delays, but not their cause. The period includes FAA flight cuts in November 2025 | They can raise the congestion score. Code marks large changes from the year before, at the 190 airports with enough flights |
-| Only seven legal limits are listed | We list only those we confirmed in official documents | Others may exist |
-| Weights and thresholds are judgment calls | We have no record of past projects to learn from | Users can change the weights, and each rank shows its range |
-| 300 chats a day, for all users together | The app is open to anyone with the link, and each answer costs money | After that, the chat can stop for up to a day |
