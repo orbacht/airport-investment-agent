@@ -18,8 +18,7 @@ and explains results. It never calculates, changes or invents a number.
 
 - Node.js LTS, strict TypeScript, npm workspaces
 - DuckDB file, read-only at runtime; Zod; Vitest
-- React, Vite, Tailwind, shadcn/ui, Vercel AI SDK, TanStack Query, Recharts,
-  MapLibre with react-map-gl
+- React, Vite, Tailwind, Vercel AI SDK, MapLibre with react-map-gl
 - Azure Container Apps, Azure OpenAI through managed identity, Bicep, azd
 
 Check current official docs before using a library or Azure API. Ask before
