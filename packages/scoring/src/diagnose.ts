@@ -1,3 +1,4 @@
+import { GATE_MARGIN, type GateUse, gateUse } from './gates.ts';
 import { OPERATING_LIMITS, type OperatingLimit } from './limits.ts';
 import type { AirportMetrics, Confidence } from './types.ts';
 
@@ -52,8 +53,8 @@ const MEANING: Record<Bottleneck, string> = {
 
 /**
  * Infers what limits growth. The first matching rule wins, from the limit that money cannot fix to
- * the one it can. No source has gate or terminal data, so "terminal" is reached by elimination and
- * never has high confidence.
+ * the one it can. No source shows how full a terminal is, so "terminal" is reached by elimination and
+ * never has high confidence. Gate use can only raise or lower the confidence, not the result.
  */
 export function diagnose(a: AirportMetrics): Diagnosis {
   const T = THRESHOLDS;
@@ -129,10 +130,27 @@ export function diagnose(a: AirportMetrics): Diagnosis {
   // 4. Terminal or gates, by elimination.
   const growing = since2019 !== null && since2019 >= T.growthSince2019Pct && a.growthLastYearPct >= T.steadyGrowthPct;
   if (growing && a.loadFactorPct >= T.strongLoadFactorPct) {
-    evidence.push('No source has gate or terminal data, so this is an inference.');
-    return result('terminal', solid && a.taxiOutMinutes !== null && (runwayUsePct !== null || quiet) ? 'medium' : 'low');
+    const gates = gateUse(a);
+    if (gates) evidence.push(gateEvidence(gates, a.hubSize));
+    evidence.push('No source shows how full the terminal is, so this is an inference.');
+    if (gates?.level === 'quiet') return result('terminal', 'low');
+    const runwaysRuledOut = a.taxiOutMinutes !== null && (runwayUsePct !== null || quiet);
+    return result('terminal', solid && (runwaysRuledOut || gates?.level === 'busy') ? 'medium' : 'low');
   }
   return result('unclear', 'low');
+}
+
+function gateEvidence(g: GateUse, hubSize: string | null): string {
+  const figures = (x: NonNullable<GateUse['middle']>) =>
+    `${(Math.round(x.passengersPerGate / 1000) * 1000).toLocaleString('en-US')} departing passengers a year and ${x.departuresPerGatePerDay.toFixed(1)} departures a day per gate`;
+  const own = `The airport has about ${g.gates} gates, with ${figures(g)}.`;
+  if (!g.middle) return `${own} The count is from OpenStreetMap. Airports this small are not compared, because one missing gate changes the result.`;
+  const middle = `The middle ${hubSize} hub has ${figures(g.middle)}.`;
+  if (!g.published) return `${own} ${middle} The count is from OpenStreetMap only, so it does not change the confidence.`;
+  if (g.level === null) return `${own} ${middle} The map and the published count lead to different results, so gate use does not change the confidence.`;
+  if (g.level === 'busy') return `${own} ${middle} Both are at least ${GATE_MARGIN * 100}% higher here, so busy gates support a terminal limit.`;
+  if (g.level === 'quiet') return `${own} ${middle} Both are at least ${GATE_MARGIN * 100}% lower here, so the gates do not look full. This lowers the confidence in a terminal limit.`;
+  return `${own} ${middle} This is no clear sign for or against a terminal limit.`;
 }
 
 const signed = (n: number) => `${n > 0 ? '+' : ''}${n.toFixed(1)}%`;

@@ -64,3 +64,29 @@ describe('runways without an FAA rate', () => {
     expect(kind({ ...none, dailyOperations: null })).toBe('terminal/low');
   });
 });
+
+describe('gate use', () => {
+  // Real gate counts, with invented traffic. Appleton has 10 gates and Austin 34 to 37.
+  const quietGates = { code: 'ATW', hubSize: 'small', passengers: 680_000, passengerDepartures: 9_100 };
+  const busyGates = { code: 'AUS', hubSize: 'large', passengers: 11_000_000, passengerDepartures: 95_000 };
+
+  it('lowers the confidence when the gates are quiet, and never changes the result', () => {
+    expect(kind(quietGates)).toBe('terminal/low');
+    expect(kind({ ...quietGates, code: 'AAA' })).toBe('terminal/medium');
+    expect(diagnose(airport(quietGates)).evidence.join(' ')).toContain('the gates do not look full');
+  });
+
+  it('raises it to medium when the gates are busy, but never to high', () => {
+    const noRate = { instrumentRate: null, capacityProfileYear: null };
+    expect(kind({ ...busyGates, ...noRate })).toBe('terminal/medium');
+    expect(kind({ ...busyGates, ...noRate, code: 'AAA' })).toBe('terminal/low');
+    expect(kind(busyGates)).toBe('terminal/medium');
+    expect(kind({ ...busyGates, ...noRate, missingReportsPct: 5 })).toBe('terminal/low');
+  });
+
+  it('plays no part in other results', () => {
+    const falling = { growthSince2019Pct: -20, growthLastYearPct: -2, loadFactorPct: 72 };
+    expect(kind({ ...busyGates, ...falling })).toBe(kind({ ...busyGates, ...falling, code: 'AAA' }));
+    expect(diagnose(airport({ ...busyGates, ...falling })).evidence.join(' ')).not.toContain('per gate');
+  });
+});
