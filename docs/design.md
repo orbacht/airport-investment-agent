@@ -20,6 +20,22 @@ FAA live status ─────────────────────�
 
 One container holds the React page, the Node server and the read-only data. The scoring code is shared, so the side panel and the chat give the same result. A test checks this.
 
+## Technologies
+
+| Area | Technology | Why |
+|---|---|---|
+| Language | TypeScript in strict mode, Node.js 24 | One language, so server and browser share the scoring code |
+| Data | DuckDB | Fast queries on one read-only file, with no database server |
+| Agent | Vercel AI SDK, `gpt-6.1-terra` on Azure OpenAI | Streams answers and calls typed tools |
+| Input checks | Zod | Rejects wrong tool inputs before any code runs |
+| Page | React, Vite, Tailwind CSS | Small and quick to build |
+| Map | MapLibre | Open source, no key needed |
+| Voice | Speech functions of the browser | No extra service |
+| Excel | write-excel-file | Creates the report on the server |
+| Hosting | Docker, Azure Container Apps, managed identity | One container, and no model key to store |
+| Deployment | Bicep, Azure Developer CLI | The Azure setup is code and can be repeated |
+| Tests | Vitest, and our own evals against the real model | Checks both the code and the answers |
+
 ## Data
 
 We use a public API wherever a suitable one exists, and files only where none does.
