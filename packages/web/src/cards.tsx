@@ -33,6 +33,8 @@ function CardView({ card, actions }: { card: Card; actions: CardActions }) {
       return <Operations result={card.result} />;
     case 'airport_cargo':
       return <Cargo result={card.result} />;
+    case 'current_faa_status':
+      return <LiveStatus result={card.result} />;
     case 'scoring_method':
       return <Method result={card.result} />;
     case 'report_options':
@@ -59,7 +61,8 @@ function Method({ result }: { result: Result<'scoring_method'> }) {
 }
 
 interface Common {
-  period: string;
+  /** Live results have none. They give the time of the update instead. */
+  period?: string;
   caveats: string[];
   sources: { name: string; url: string }[];
 }
@@ -69,7 +72,7 @@ function Frame(props: { title: string; subtitle?: string; result: Common; detail
   return (
     <section aria-label={title} className="rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5">
       <h2 className="font-semibold">{title}</h2>
-      <p className="mb-3 text-sm text-muted">{subtitle ? `${subtitle} ` : ''}{period(result.period)}</p>
+      <p className="mb-3 text-sm text-muted">{[subtitle, result.period && period(result.period)].filter(Boolean).join(' ')}</p>
       {children}
       <details className="mt-3 border-t border-line pt-1 text-sm">
         <summary className="cursor-pointer py-2 font-medium">Details, sources and assumptions</summary>
@@ -88,6 +91,43 @@ function Frame(props: { title: string; subtitle?: string; result: Common; detail
         </div>
       </details>
     </section>
+  );
+}
+
+function LiveStatus({ result }: { result: Result<'current_faa_status'> }) {
+  const d = result.data;
+  const events = [
+    ...d.groundStops.map((e) => ({ title: 'Ground stop', text: `Until ${e.endTime}`, reason: e.reason })),
+    ...d.groundDelays.map((e) => ({ title: 'Ground delay program', text: `Average ${e.average}, up to ${e.maximum}`, reason: e.reason })),
+    ...d.delays.flatMap((e) => e.ranges.map((r) => ({ title: `${r.type} delays`, text: `${r.min} to ${r.max}, trend: ${r.trend.toLowerCase()}`, reason: e.reason }))),
+  ];
+  return (
+    <Frame title={`Live FAA status of ${d.code}`} subtitle={`FAA update: ${d.faaUpdateTime}.`} result={result}>
+      {events.length === 0 && <p>{d.listMayBeIncomplete ? 'No delay found, but part of the FAA list could not be read.' : 'The FAA lists no delay program or larger delay here.'}</p>}
+      <ul className="space-y-3">
+        {events.map((e) => (
+          <li key={`${e.title} ${e.text}`}>
+            <p className="font-medium">{e.title}</p>
+            <p>{e.text}</p>
+            <p className="text-sm text-muted">Reason: {e.reason}</p>
+          </li>
+        ))}
+      </ul>
+      {d.closureNotices.length > 0 && (
+        <>
+          <h3 className="mt-4 mb-1 text-sm font-medium">Closure notices, often for some aircraft only</h3>
+          <ul className="space-y-2 text-sm">
+            {d.closureNotices.map((n) => (
+              <li key={n.text}>
+                <p className="break-words">{n.text}</p>
+                <p className="text-muted">{n.start} to {n.end}</p>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p className="mt-3 text-sm text-muted">Live status does not change the score or the rank.</p>
+    </Frame>
   );
 }
 

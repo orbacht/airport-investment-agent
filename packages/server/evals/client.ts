@@ -1,8 +1,11 @@
 /** Starts the real app on a free port and sends it questions, for the eval programs. */
+import { readFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
+import path from 'node:path';
 import { AirportData } from '../src/airports.ts';
 import { BUSY, createApp } from '../src/app.ts';
 import { readConfig } from '../src/config.ts';
+import { createLiveStatus, parseFaaStatus } from '../src/liveStatus.ts';
 import { createModel } from '../src/model.ts';
 import type { Reply, ToolCall } from './checks.ts';
 
@@ -14,7 +17,11 @@ export async function startApp() {
   const config = readConfig(process.env);
   const data = await AirportData.open(config.SNAPSHOT_PATH);
   const tokens = { input: 0, output: 0 };
+  // A saved FAA response, so that the answers can be checked and no run depends on today's weather.
+  const sample = await readFile(path.join(import.meta.dirname, '..', 'test', 'fixtures', 'faa-status-2026-12-26.xml'), 'utf8');
+  const sampleTime = Date.parse(parseFaaStatus(sample).updateTime);
   const app = createApp({
+    liveStatus: createLiveStatus({ fetch: async () => new Response(sample), now: () => sampleTime }),
     model: createModel(config),
     data,
     webRoot: config.WEB_ROOT,

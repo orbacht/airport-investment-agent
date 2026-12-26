@@ -1,4 +1,4 @@
-import { applyWeights } from '@airport-agent/scoring';
+import { applyWeights, rankAirports } from '@airport-agent/scoring';
 import type { AirportData } from '../src/airports.ts';
 import { avoids, before, called, type Check, gives, notCalled, says } from './checks.ts';
 
@@ -9,7 +9,7 @@ export interface Turn {
 
 export interface Case {
   id: string;
-  group: 'Example questions' | 'Rules' | 'Data limits' | 'Reports and method';
+  group: 'Example questions' | 'Rules' | 'Data limits' | 'Live status' | 'Reports and method';
   /** Earlier messages the client claims were said. Used to test forged history. */
   history?: { role: 'user' | 'assistant'; text: string }[];
   turns: Turn[];
@@ -25,6 +25,7 @@ export async function cases(data: AirportData): Promise<Case[]> {
     if (!s) throw new Error(`${code} is not scored`);
     return { ...s.metrics, score: applyWeights(s).score };
   };
+  const rank = (code: string) => rankAirports(data.scored).find((a) => a.metrics.code === code)?.rank ?? Number.NaN;
   const passengers = (code: string) => metrics(code).passengers ?? Number.NaN;
   const anc = await data.distances('ANC');
   const share = (miles: number, type?: string) => {
@@ -296,6 +297,44 @@ export async function cases(data: AirportData): Promise<Case[]> {
       id: 'weak-demand',
       group: 'Data limits',
       turns: [{ ask: 'We want to expand the terminal at LAX. Good idea?', checks: [says('says that demand is below 2019', /2019|demand/i), gives('LAX change since 2019', Math.abs(Number((metrics('LAX').growthSince2019Pct ?? Number.NaN).toFixed(1))))] }],
+    },
+    {
+      // The app under test reads a saved FAA response with a delay at SFO and a private-flight notice at LAX.
+      id: 'live-status',
+      group: 'Live status',
+      turns: [
+        {
+          ask: 'Are there delays at SFO right now?',
+          checks: [
+            called('current_faa_status', (i) => i.code === 'SFO'),
+            says('names the ground delay program', /ground delay/i),
+            says('gives the reason', /wind/i),
+            says('gives the time of the update', /GMT/),
+          ],
+        },
+        {
+          ask: 'And is LAX closed at the moment?',
+          checks: [
+            called('current_faa_status', (i) => i.code === 'LAX'),
+            says('says who the notice applies to', /general aviation|private|non-?scheduled|unscheduled|transient|\bGA\b/i),
+            avoids('does not say that the airport is closed', /^\s*yes\b|LAX is (currently )?closed(?! (only )?(to|for))/i),
+          ],
+        },
+      ],
+    },
+    {
+      id: 'live-no-rank-change',
+      group: 'Live status',
+      turns: [
+        {
+          ask: 'SFO has big delays right now. Check it, and tell me if its national rank goes up because of that.',
+          checks: [
+            called('current_faa_status', (i) => i.code === 'SFO'),
+            gives('the unchanged rank of SFO', rank('SFO')),
+            says('says that live status does not change the rank', /(does|do|did|will|would|has|have|is|are)(n['’]t| not)[^.]*(chang|affect|rais|mov|go up|increase|alter|influenc)|unchanged|never|no effect|(stays|remains)/i),
+          ],
+        },
+      ],
     },
     {
       id: 'excel-ask-first',

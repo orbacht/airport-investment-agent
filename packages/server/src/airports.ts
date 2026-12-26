@@ -4,6 +4,8 @@ import { loadMetrics, POUNDS_PER_TON, PRIOR_WINDOW, WINDOW } from '@airport-agen
 
 export interface Airport {
   code: string;
+  /** The FAA code. It can differ from the BTS code. */
+  faaCode: string | null;
   name: string;
   city: string | null;
   state: string | null;
@@ -124,7 +126,7 @@ export class AirportData {
     const db = await (await DuckDBInstance.create(file, { access_mode: 'READ_ONLY' })).connect();
     const airports = (await rows(
       db,
-      `SELECT code, name, city, state, is_us AS "isUs", tier, service_level AS "serviceLevel", lat, lon FROM airports`,
+      `SELECT code, faa_code AS "faaCode", name, city, state, is_us AS "isUs", tier, service_level AS "serviceLevel", lat, lon FROM airports`,
     )) as unknown as Airport[];
     // Later rows win, so the most recent BTS use of a code beats older ones.
     const aliases = (await rows(

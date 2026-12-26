@@ -14,6 +14,7 @@ import { unverifiedNumbers } from './numbers.ts';
 import { INSTRUCTIONS } from './prompt.ts';
 import { ReportStore } from './reports.ts';
 import { createTools } from './tools.ts';
+import type { LiveStatusSource } from './liveStatus.ts';
 
 export interface AppOptions {
   model: LanguageModel;
@@ -21,6 +22,8 @@ export interface AppOptions {
   webRoot: string;
   accessCode?: string | undefined;
   reports?: ReportStore;
+  /** Replaced by saved samples in tests and evals. */
+  liveStatus?: LiveStatusSource;
   log?: (entry: Record<string, unknown>) => void;
 }
 
@@ -68,7 +71,7 @@ const SECURITY_HEADERS = {
 export function createApp(options: AppOptions): Server {
   const log = options.log ?? ((entry) => console.log(JSON.stringify(entry)));
   const reports = options.reports ?? new ReportStore();
-  const tools = createTools(options.data, reports);
+  const tools = createTools(options.data, reports, options.liveStatus);
   const perClient = new RateLimiter(LIMITS.perClientPerMinute, 60_000);
   const perDay = new RateLimiter(LIMITS.chatsPerDay, 24 * 60 * 60_000);
 

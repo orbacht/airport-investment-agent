@@ -96,3 +96,11 @@ it('reads the text and the unconfirmed numbers', () => {
   expect(textOf(m)).toBe('One.\n\nTwo.');
   expect(unverifiedOf(m)).toEqual(['63.4']);
 });
+
+it('shows a live card without the 12-month period, and no card when the feed fails', async () => {
+  const output = { ok: true, live: true, data: { code: 'SFO' }, caveats: [], sources: [] };
+  const live = (o: unknown) => message({ type: 'tool-current_faa_status', toolCallId: 'l', state: 'output-available', input: { code: 'SFO' }, output: o });
+  expect(names(live(output))).toEqual(['current_faa_status']);
+  expect(followUps(cardsOf(live(output)))[0]).toContain('SFO');
+  expect(cardsOf(live({ ok: false, reason: 'unknown' }))).toEqual([]);
+});

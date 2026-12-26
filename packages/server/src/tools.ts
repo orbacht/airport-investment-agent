@@ -7,6 +7,7 @@ import { tool } from 'ai';
 import { z } from 'zod';
 import type { Airport, AirportData } from './airports.ts';
 import { CAVEATS, FLIGHT_GROUPS, longerThan, MIN_2019_PASSENGERS, MONTHS_IN_PERIOD, PERIOD, REGULAR_FLIGHTS, round, share, SMALL_AIRPORT, REPORT_SOURCES, type Source, SOURCES, sum } from './facts.ts';
+import { createLiveStatus, type LiveStatusSource } from './liveStatus.ts';
 import {
   buildReport, DETAIL_AIRPORTS, describeSelection, REPORT_MINUTES, REPORT_PART_NAMES, REPORT_PARTS, ReportStore, type Selection, selectAirports, selects,
   tooManyForDetails,
@@ -76,7 +77,7 @@ const ReportSelection = z.object({
   top: z.number().int().min(1).max(600).optional().describe('Keep only this many best-ranked airports. Leave out to keep all that match.'),
 });
 
-export function createTools(data: AirportData, reports = new ReportStore()) {
+export function createTools(data: AirportData, reports = new ReportStore(), liveStatus: LiveStatusSource = createLiveStatus()) {
   /** Finds a scored US airport, or explains why there is none. */
   function scoredAirport(code: string): { ok: true; airport: Airport; score: ComponentScores } | { ok: false; reason: string; suggestions?: string[] } {
     const airport = data.byCode(code);
@@ -418,6 +419,48 @@ export function createTools(data: AirportData, reports = new ReportStore()) {
           [SOURCES.routes],
           caveats,
         );
+      },
+    }),
+
+    current_faa_status: tool({
+      description:
+        'Live FAA status of one US airport at this moment: ground stops, ground delay programs, arrival and departure delays, and closure notices. Use it only for questions about now or today. It never changes a score, a rank or a growth limit. For usual delays, use airport_details or airport_operations.',
+      inputSchema: z.object({ code: Code }),
+      execute: async ({ code }) => {
+        const airport = data.byCode(code);
+        if (!airport) return fail(`${code.toUpperCase()} is not a US airport code in our data. Do not guess which airport was meant.`);
+        if (!airport.isUs) return fail(`${airport.name} is outside the US. Only US airports are covered.`);
+        if (!airport.faaCode) return fail(`We have no FAA code for ${airport.name}, so its live status is unknown.`);
+        const live = await liveStatus();
+        if (!live.ok) return fail(live.reason);
+        const { updateTime, unknownSections, ...lists } = live.status;
+        const here = <T extends { faaCode: string }>(list: T[]) =>
+          list.filter((e) => e.faaCode === airport.faaCode).map(({ faaCode: _, ...event }) => event);
+        const groundStops = here(lists.groundStops);
+        const groundDelays = here(lists.groundDelays);
+        const delays = here(lists.delays);
+        const closureNotices = here(lists.notices);
+        const caveats: string[] = [CAVEATS.live, CAVEATS.liveScope];
+        if (closureNotices.length > 0) caveats.push(CAVEATS.liveNotices);
+        if (unknownSections.length > 0) caveats.push('The FAA feed also holds a section that we cannot read, so this list may be incomplete.');
+        // No 12-month period here: this result is about one moment.
+        return {
+          ok: true as const,
+          live: true as const,
+          data: {
+            code: airport.code,
+            name: airport.name,
+            faaUpdateTime: updateTime,
+            delayListed: groundStops.length + groundDelays.length + delays.length > 0,
+            listMayBeIncomplete: unknownSections.length > 0,
+            groundStops,
+            groundDelays,
+            delays,
+            closureNotices,
+          },
+          caveats,
+          sources: [SOURCES.live] as Source[],
+        };
       },
     }),
 

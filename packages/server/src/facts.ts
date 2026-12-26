@@ -20,12 +20,16 @@ export const SOURCES = {
   runways: { name: 'FAA runway data (NTAD)', url: 'https://doi.org/10.21949/1529077' },
   faa: { name: 'FAA NPIAS 2027-2031, Appendix A', url: 'https://www.faa.gov/airports/planning_capacity/npias/2027/NPIAS-2027-2031-App-A.xlsx' },
   capacity: { name: 'FAA Airport Capacity Profiles', url: 'https://www.faa.gov/airports/planning_capacity/profiles' },
+  live: { name: 'FAA National Airspace System Status (live)', url: 'https://nasstatus.faa.gov/' },
 } as const;
 
-/** The Excel report holds no positions or distances between airports. */
-export const REPORT_SOURCES: Source[] = Object.values(SOURCES).filter((s) => s !== SOURCES.locations);
+/** The Excel report holds no positions, no distances between airports and no live data. */
+export const REPORT_SOURCES: Source[] = Object.values(SOURCES).filter((s) => s !== SOURCES.locations && s !== SOURCES.live);
 
 export const CAVEATS = {
+  live: 'This is the situation at one moment. It never changes a score, a rank or a growth limit, because one day does not show lasting congestion.',
+  liveScope: 'The FAA lists traffic programs and larger delays only. Single late flights are not shown.',
+  liveNotices: 'The FAA lists these notices under "Airport Closures", but many close the airport to some aircraft only, such as unscheduled private flights. Read the notice text.',
   method:
     'Score parts run from 0 to 100 and show the position among primary US airports. Growth compares passengers with the year before and with 2019. Congestion combines departures 15 or more minutes late with average taxi-out time.',
   screening: 'The score measures opportunity, not profit. This is screening, not investment advice.',
