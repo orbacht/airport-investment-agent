@@ -224,7 +224,7 @@ function aboutSheet(selection: Selection, airports: number, weights: Weights, so
       ...Object.entries(CONFIDENCE_INFO).map(([level, text]) => line(level, text)),
       [],
       title('Limits of this report'),
-      ...[NOT_COVERED, CAVEATS.terminal, CAVEATS.onTime, CAVEATS.segments, CAVEATS.cargo, CAVEATS.runwayLength, CAVEATS.shutdown].map((text) => [null, cell(text, undefined, true)]),
+      ...[NOT_COVERED, CAVEATS.terminal, CAVEATS.gates, CAVEATS.onTime, CAVEATS.segments, CAVEATS.cargo, CAVEATS.runwayLength, CAVEATS.shutdown].map((text) => [null, cell(text, undefined, true)]),
       [],
       title('Sources'),
       ...sources.map((s) => line(s.name, s.url)),

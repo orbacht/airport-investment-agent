@@ -30,7 +30,7 @@ export const PART_INFO: Record<Component, { label: string; question: string; mea
 export const LIMIT_INFO: Record<Bottleneck, { label: string; advice: string }> = {
   terminal: {
     label: 'Terminal (inferred)',
-    advice: 'The best case for a terminal project. Confirm it with a study of the terminal, because no source has gate data.',
+    advice: 'The best case for a terminal project. Confirm it with a study of the terminal, because no source shows how full a terminal is.',
   },
   runway: { label: 'Runway or airspace', advice: 'A new terminal alone would add few flights.' },
   regulation: { label: 'Regulation', advice: 'A legal limit applies. Construction alone will not add passengers.' },
@@ -53,7 +53,7 @@ export const READING_STEPS: readonly { title: string; text: string }[] = [
   },
   {
     title: 'Check the confidence',
-    text: 'Data confidence says how complete the figures are. Confidence in the limit says how strong the evidence for it is. They can differ.',
+    text: 'Data confidence says how complete the figures are. Confidence in the limit says how strong the evidence for it is. They can differ. Busy or quiet gates can raise or lower the confidence in a terminal limit, where a published gate count confirms the map.',
   },
 ];
 
@@ -64,4 +64,4 @@ export const CONFIDENCE_INFO: Record<Confidence, string> = {
 };
 
 export const NOT_COVERED =
-  'The score measures opportunity, not profit. There is no data on costs, revenue, gates or terminal space. The weights are judgment calls, and you can change them.';
+  'The score measures opportunity, not profit. There is no data on costs, revenue or terminal space. Gate counts are approximate and never change the score. The weights are judgment calls, and you can change them.';

@@ -176,6 +176,7 @@ function Ranking({ result }: { result: Result<'rank_airports'> }) {
                 <LimitTag limit={a.limitedBy} />
                 <span>{count(a.departingPassengers)} passengers</span>
                 <span>Data confidence: {a.dataConfidence}</span>
+                {a.gates?.level && a.limitedBy === 'terminal' && <span>Gates: {a.gates.level}</span>}
                 {a.terminalGrants && <span>FAA terminal grants since 2022: {dollars(a.terminalGrants.totalUsdMillions)}</span>}
               </div>
             </div>
@@ -207,6 +208,8 @@ function Comparison({ result }: { result: Result<'compare_airports'> }) {
     { label: 'Departing passengers', show: (a) => count(a.departingPassengers) },
     { label: 'Opportunity score', show: (a) => (a.score === null ? NA : a.score.toFixed(1)) },
     { label: 'What limits growth', show: (a) => <LimitTag limit={a.limitedBy} /> },
+    { label: 'Gates, approximate', show: (a) => (a.gates ? count(a.gates.approximateCount) : NA) },
+    { label: 'Departures per gate per day', show: (a) => (a.gates?.perGate.departuresPerDay ?? NA) },
     { label: 'Data confidence', show: (a) => a.dataConfidence },
   ];
   return (
@@ -263,6 +266,7 @@ function Bottleneck({ result }: { result: Result<'airport_details'> }) {
         </>
       }>
       <LimitSummary limit={a.limitedBy} meaning={a.limitMeaning} confidence={a.limitConfidence} />
+      <Gates gates={a.gates} />
       {a.terminalGrants.count > 0 && <Grants grants={a.terminalGrants} />}
       <p className="mt-4 mb-2 text-sm text-muted">
         Opportunity score <strong className="text-ink">{a.score === null ? NA : a.score.toFixed(1)}</strong>
@@ -340,6 +344,7 @@ function DemandSignals({ result }: { result: Result<'unmet_demand_signals'> }) {
         <Figure label="Passengers since 2019" value={change(d.growthSince2019Pct)} />
       </dl>
       <LimitSummary limit={d.limitedBy} meaning={d.limitMeaning} confidence={d.limitConfidence} />
+      <Gates gates={d.gates} />
       {d.largestFullRoutes.length > 0 && (
         <>
           <h3 className="mt-4 mb-1 text-sm font-medium">Largest full routes</h3>
@@ -522,6 +527,49 @@ function LimitSummary({ limit, meaning, confidence }: { limit: Limit; meaning: s
       <p className="text-lg font-semibold"><LimitTag limit={limit} /></p>
       <p>{meaning}</p>
       <p className="mt-1 text-sm text-muted">Confidence in this limit: {confidence}</p>
+    </div>
+  );
+}
+
+function Gates({ gates: g }: { gates: Result<'airport_details'>['data']['gates'] }) {
+  if (!g) return <p className="mt-3 text-sm text-muted">Gates: no count available for this airport.</p>;
+  const cell = 'py-2 pl-3 text-right tabular-nums';
+  const published = g.publishedCounts;
+  const rows = [
+    { label: 'Departing passengers per gate, per year', own: count(g.perGate.departingPassengersPerYear), middle: g.middleAirportOfSameSize && count(g.middleAirportOfSameSize.departingPassengersPerYear) },
+    { label: 'Departures per gate, per day', own: g.perGate.departuresPerDay, middle: g.middleAirportOfSameSize?.departuresPerDay },
+  ];
+  return (
+    <div className="mt-4 text-sm">
+      <h3 className="font-medium">Gate use: about {count(g.approximateCount)} gates</h3>
+      <table className="w-full">
+        <thead>
+          <tr className="border-b border-line text-muted">
+            <td />
+            <th scope="col" className="py-2 pl-3 text-right font-normal">Here</th>
+            {g.middleAirportOfSameSize && <th scope="col" className="py-2 pl-3 text-right font-normal">Middle airport of this size</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.label} className="border-b border-line last:border-0">
+              <th scope="row" className="py-2 text-left font-normal text-muted">{r.label}</th>
+              <td className={cell}>{r.own}</td>
+              {g.middleAirportOfSameSize && <td className={cell}>{r.middle}</td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-1">{g.levelMeaning}</p>
+      <p className="mt-1 text-muted">
+        Count: {published && (
+          <>
+            <a href={published.url} target="_blank" rel="noopener noreferrer" className="underline">published source</a>
+            {published.lowest !== published.highest && ` (${published.lowest} to ${published.highest})`} and{' '}
+          </>
+        )}
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">© OpenStreetMap contributors</a>.
+      </p>
     </div>
   );
 }

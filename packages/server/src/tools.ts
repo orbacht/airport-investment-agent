@@ -1,5 +1,5 @@
 import {
-  type AirportMetrics, applyWeights, COMPONENTS, type ComponentScores, CONFIDENCE_INFO, DEFAULT_WEIGHTS, diagnose, LIMIT_INFO, NOT_COVERED, PART_INFO, type RankedAirport,
+  type AirportMetrics, applyWeights, COMPONENTS, type ComponentScores, CONFIDENCE_INFO, DEFAULT_WEIGHTS, diagnose, GATE_MARGIN, type GateUse, gateUse, LIMIT_INFO, NOT_COVERED, PART_INFO, type RankedAirport,
   rankAirports, rankStability, READING_STEPS, REGIONS,
 } from '@airport-agent/scoring';
 import { POUNDS_PER_TON, PRIOR_WINDOW } from '@airport-agent/scoring/metrics';
@@ -118,6 +118,7 @@ export function createTools(data: AirportData, reports = new ReportStore(), live
       limitedBy: d.bottleneck,
       limitMeaning: d.meaning,
       limitConfidence: d.confidence,
+      gates: gates(a.metrics),
     };
   };
 
@@ -167,8 +168,8 @@ export function createTools(data: AirportData, reports = new ReportStore(), live
               return { rankInSelection: i + 1, ...summary(a), terminalGrants: diagnose(a.metrics).bottleneck === 'terminal' ? largestGrant(data, a.metrics.code) : null, rankRangeIfWeightsShift: s ? { best: s.bestRank, worst: s.worstRank } : null };
             }),
           },
-          [SOURCES.traffic, SOURCES.routes, SOURCES.onTime, SOURCES.capacity, SOURCES.grants],
-          [CAVEATS.method, CAVEATS.screening, CAVEATS.terminal, CAVEATS.grants, CAVEATS.onTime, CAVEATS.shutdown, ...unusualList(data, matching.slice(0, limit).map((a) => a.metrics.code))],
+          [SOURCES.traffic, SOURCES.routes, SOURCES.onTime, SOURCES.capacity, SOURCES.gates, SOURCES.grants],
+          [CAVEATS.method, CAVEATS.screening, CAVEATS.terminal, CAVEATS.gates, CAVEATS.grants, CAVEATS.onTime, CAVEATS.shutdown, ...unusualList(data, matching.slice(0, limit).map((a) => a.metrics.code))],
         );
       },
     }),
@@ -219,12 +220,12 @@ export function createTools(data: AirportData, reports = new ReportStore(), live
           if (!result.ok) return result;
           found.push(result.score);
         }
-        const caveats: string[] = [CAVEATS.method, CAVEATS.onTime, CAVEATS.shutdown, CAVEATS.terminal, CAVEATS.grants, CAVEATS.runwayLength];
+        const caveats: string[] = [CAVEATS.method, CAVEATS.onTime, CAVEATS.shutdown, CAVEATS.terminal, CAVEATS.gates, CAVEATS.grants, CAVEATS.runwayLength];
         if (found.some((s) => s.metrics.missingReportsPct > 2)) caveats.push(CAVEATS.gaps);
         caveats.push(...changeCaveats(data, found.map((s) => s.metrics.code)));
         return done(
           { weights, ...replacedWeights(weights), airports: found.map((s) => ({ ...details(s, applyWeights(s, weights).score), delayChange: delayChange(data, s.metrics.code), events: events(s.metrics.code), terminalGrants: largestGrant(data, s.metrics.code) })) },
-          [SOURCES.traffic, SOURCES.routes, SOURCES.onTime, SOURCES.capacity, SOURCES.runways, SOURCES.grants],
+          [SOURCES.traffic, SOURCES.routes, SOURCES.onTime, SOURCES.capacity, SOURCES.runways, SOURCES.gates, SOURCES.grants],
           caveats,
         );
       },
@@ -232,7 +233,7 @@ export function createTools(data: AirportData, reports = new ReportStore(), live
 
     airport_details: tool({
       description:
-        'Full picture of one US airport: score, measured values, what limits growth with evidence, legal limits, terminal projects with an FAA grant, length of each runway, passengers by year and nearby reliever airports.',
+        'Full picture of one US airport: score, measured values, what limits growth with evidence, legal limits, number of gates and how busy they are, terminal projects with an FAA grant, length of each runway, passengers by year and nearby reliever airports.',
       inputSchema: z.object({ code: Code }),
       execute: async ({ code }) => {
         const result = scoredAirport(code);
@@ -241,7 +242,7 @@ export function createTools(data: AirportData, reports = new ReportStore(), live
         const ranking = rankAirports(data.scored);
         const ranked = ranking.find((a) => a.metrics.code === airport.code);
         const stability = rankStability(data.scored).find((s) => s.code === airport.code);
-        const caveats: string[] = [CAVEATS.method, CAVEATS.screening, CAVEATS.terminal, CAVEATS.grants, CAVEATS.onTime, CAVEATS.segments, CAVEATS.shutdown, CAVEATS.runwayLength];
+        const caveats: string[] = [CAVEATS.method, CAVEATS.screening, CAVEATS.terminal, CAVEATS.gates, CAVEATS.grants, CAVEATS.onTime, CAVEATS.segments, CAVEATS.shutdown, CAVEATS.runwayLength];
         if (score.metrics.missingReportsPct > 2) caveats.push(CAVEATS.gaps);
         caveats.push(...changeCaveats(data, [airport.code]));
         return done(
@@ -259,7 +260,7 @@ export function createTools(data: AirportData, reports = new ReportStore(), live
             yearsNotInTheData: [2020, 2021],
             nearbyRelievers: data.relievers(airport, 40).slice(0, 5).map((r) => ({ code: r.code, name: r.name, miles: round(r.miles, 0) })),
           },
-          [SOURCES.traffic, SOURCES.routes, SOURCES.onTime, SOURCES.faa, SOURCES.capacity, SOURCES.grants, SOURCES.runways, SOURCES.locations],
+          [SOURCES.traffic, SOURCES.routes, SOURCES.onTime, SOURCES.faa, SOURCES.capacity, SOURCES.gates, SOURCES.grants, SOURCES.runways, SOURCES.locations],
           caveats,
         );
       },
@@ -326,15 +327,17 @@ export function createTools(data: AirportData, reports = new ReportStore(), live
             limitMeaning: d.meaning,
             limitConfidence: d.confidence,
             evidence: d.evidence,
+            gates: gates(score.metrics),
             delayChange: delayChange(data, airport.code),
             events: events(airport.code),
           },
-          [SOURCES.traffic, SOURCES.routes, SOURCES.onTime, SOURCES.capacity],
+          [SOURCES.traffic, SOURCES.routes, SOURCES.onTime, SOURCES.capacity, SOURCES.gates],
           [
             'Unmet demand cannot be observed: no source shows travelers who did not fly. These are signals only.',
             ...((score.metrics.growthSince2019Pct ?? 0) < 0 ? [CAVEATS.below2019] : []),
             'The full-route threshold is our judgment.',
             CAVEATS.terminal,
+            CAVEATS.gates,
             CAVEATS.shutdown,
             ...changeCaveats(data, [airport.code]),
           ],
@@ -511,7 +514,7 @@ export function createTools(data: AirportData, reports = new ReportStore(), live
             rankRange: 'Each weight is moved up and down by 10 points, and equal weights are tried too. The range is the best and worst rank from these runs.',
           },
           Object.values(SOURCES),
-          [CAVEATS.screening, CAVEATS.terminal],
+          [CAVEATS.screening, CAVEATS.terminal, CAVEATS.gates],
         ),
     }),
 
@@ -585,6 +588,35 @@ function largestGrant(data: AirportData, code: string) {
   const { count, totalUsdMillions, projects } = terminalGrants(data, code);
   const [largest] = [...projects].sort((a, b) => (b.usdMillions ?? 0) - (a.usdMillions ?? 0));
   return largest ? { count, totalUsdMillions, largest } : null;
+}
+
+/** Null when the map shows no gates at the airport. */
+function gates(m: AirportMetrics) {
+  const g = gateUse(m);
+  if (!g) return null;
+  const perGate = (x: { passengersPerGate: number; departuresPerGatePerDay: number }) => ({
+    departingPassengersPerYear: Math.round(x.passengersPerGate / 1000) * 1000,
+    departuresPerDay: round(x.departuresPerGatePerDay),
+  });
+  return {
+    approximateCount: g.gates,
+    countFrom: g.published ? `${g.published.basis}, checked against OpenStreetMap` : 'OpenStreetMap only, not confirmed by a published count',
+    publishedCounts: g.published ? { lowest: g.published.low, highest: g.published.high, url: g.published.url } : null,
+    perGate: perGate(g),
+    middleAirportOfSameSize: g.middle && perGate(g.middle),
+    level: g.level,
+    levelMeaning: gateLevelMeaning(g),
+  };
+}
+
+function gateLevelMeaning(g: GateUse): string {
+  const margin = `${GATE_MARGIN * 100}%`;
+  if (!g.middle) return 'Not compared, because at an airport this small one missing gate changes the result.';
+  if (!g.published) return 'Not rated, because no published count confirms the map.';
+  if (g.level === 'busy') return `Busy: both figures are at least ${margin} above the middle airport of the same size.`;
+  if (g.level === 'quiet') return `Quiet: both figures are at least ${margin} below the middle airport of the same size.`;
+  if (g.level === 'typical') return 'Typical: no clear difference from the middle airport of the same size.';
+  return 'Not rated, because the map and the published count lead to different results.';
 }
 
 /** The same comparison for every airport. Null when there are too few flights with delay data. */
@@ -675,6 +707,7 @@ function details(s: ComponentScores, score: number | null) {
     limitMeaning: d.meaning,
     limitConfidence: d.confidence,
     evidence: d.evidence,
+    gates: gates(m),
     officialLimit: d.limit ? { summary: d.limit.summary, url: d.limit.url } : null,
   };
 }

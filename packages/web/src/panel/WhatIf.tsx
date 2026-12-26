@@ -116,7 +116,7 @@ function Result({ airport, fields }: { airport: PanelAirport; fields: Record<key
           <li>Seats and seats filled start from this airport’s average over the last 12 months of data. The number of extra flights is only an example.</li>
           <li>Each departure also adds an arrival. Runway use is an average over 16 hours and leaves out private and military flights, so real use is higher.</li>
           <li>Runway rates come from FAA capacity profiles{airport.metrics.capacityProfileYear && ` (${airport.metrics.capacityProfileYear} for this airport)`}. Yearly limits count arriving and departing passengers, so departing passengers are counted twice.</li>
-          <li>No source has gate or terminal data, so this does not show whether the terminal has room.</li>
+          <li>No source shows how full a terminal is, so this does not show whether the terminal has room.</li>
         </ul>
       </details>
     </div>

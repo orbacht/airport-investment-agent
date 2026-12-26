@@ -21,6 +21,7 @@ export const SOURCES = {
   faa: { name: 'FAA NPIAS 2027-2031, Appendix A', url: 'https://www.faa.gov/airports/planning_capacity/npias/2027/NPIAS-2027-2031-App-A.xlsx' },
   capacity: { name: 'FAA Airport Capacity Profiles', url: 'https://www.faa.gov/airports/planning_capacity/profiles' },
   grants: { name: 'FAA Airport Terminal Program grants, 2022 to 2026', url: 'https://www.faa.gov/iija/airport-terminals' },
+  gates: { name: 'Gate counts, © OpenStreetMap contributors (ODbL)', url: 'https://www.openstreetmap.org/copyright' },
   live: { name: 'FAA National Airspace System Status (live, public API)', url: 'https://nasstatus.faa.gov/' },
 } as const;
 
@@ -32,6 +33,7 @@ export const PUBLIC_APIS = [
   { name: SOURCES.traffic.name, gives: 'Passengers and seats of each airport by month: growth, seats filled and size', called: 'When the data is built' },
   { name: SOURCES.locations.name, gives: 'Coordinates of US airports', called: 'When the data is built' },
   { name: SOURCES.runways.name, gives: 'Number and length of runways', called: 'When the data is built' },
+  { name: SOURCES.gates.name, gives: 'Number of gates, from a map that volunteers edit', called: 'When the gate table is built' },
   { name: SOURCES.live.name, gives: 'Current delays and closure notices', called: 'Live, during the chat' },
 ];
 export const OFFICIAL_FILES = {
@@ -52,7 +54,8 @@ export const CAVEATS = {
   method:
     'Score parts run from 0 to 100 and show the position among primary US airports. Growth compares passengers with the year before and with 2019. Congestion combines departures 15 or more minutes late with average taxi-out time.',
   screening: 'The score measures opportunity, not profit. This is screening, not investment advice.',
-  terminal: 'No source has gate or terminal data, so a terminal limit is inferred and never proven.',
+  terminal: 'No source shows how full a terminal is, so a terminal limit is inferred and never proven.',
+  gates: 'Gate counts are approximate. They come from OpenStreetMap, a map that volunteers edit, and we correct them where we found a published count. Averages per gate hide busy hours and the size of aircraft. Gate use can change the confidence in a terminal limit, but never the score, the rank or the limit itself.',
   grants: 'A grant shows that the FAA supported terminal work. The list does not say whether the work is finished, and it does not prove that the terminal limits growth. Airports can also build with other money, so an airport without a grant may have a project too. Grants never change the score or the confidence.',
   onTime: 'Delay data covers domestic flights of the larger US airlines only.',
   shutdown: 'The FAA ordered temporary flight cuts at 40 busy airports from 7 to 17 November 2025, inside this period.',

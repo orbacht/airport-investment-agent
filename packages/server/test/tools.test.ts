@@ -277,7 +277,7 @@ describe('long routes', () => {
 
 it('names every public API and says when it is called', async () => {
   const { publicApis } = (await run('scoring_method', {})).data;
-  expect(publicApis).toHaveLength(4);
+  expect(publicApis).toHaveLength(5);
   expect(publicApis.filter((a: { called: string }) => a.called.startsWith('Live'))).toHaveLength(1);
 });
 
@@ -309,4 +309,30 @@ it('compares quiet airports with the real single-runway rate and the lowest rate
   const rates = data.scored.flatMap((s) => s.metrics.instrumentRate ?? []);
   expect(data.score('SAN')?.metrics).toMatchObject({ runwayCount: 1, instrumentRate: SINGLE_RUNWAY_RATE });
   expect(Math.min(...rates)).toBeGreaterThan(4 * THRESHOLDS.quietFlightsPerHour);
+});
+
+describe('gate use', () => {
+  it('gives the count, its source and a comparison with airports of the same size', async () => {
+    const { gates } = (await run('airport_details', { code: 'ATW' })).data;
+    expect(gates).toMatchObject({ approximateCount: 10, level: 'quiet', publishedCounts: { lowest: 10, highest: 10 } });
+    expect(gates.perGate.departingPassengersPerYear).toBeLessThan(gates.middleAirportOfSameSize.departingPassengersPerYear);
+    expect((await run('unmet_demand_signals', { code: 'AUS' })).data.gates.level).toBe('busy');
+  });
+
+  it('does not rate gates that only the map shows, and is null without a count', async () => {
+    const { gates } = (await run('airport_details', { code: 'PHX' })).data;
+    expect([gates.level, gates.publishedCounts]).toEqual([null, null]);
+    expect(gates.countFrom).toContain('not confirmed');
+    expect((await run('airport_details', { code: 'AVL' })).data.gates).toBeNull();
+  });
+
+  it('credits OpenStreetMap wherever gate figures appear', async () => {
+    const results = [
+      await run('airport_details', { code: 'ATW' }),
+      await run('unmet_demand_signals', { code: 'ATW' }),
+      await run('compare_airports', { codes: ['ATW', 'AUS'] }),
+      await run('rank_airports', { limitedBy: 'terminal' }),
+    ];
+    for (const r of results) expect(r.sources.map((s: { name: string }) => s.name).join()).toContain('OpenStreetMap contributors');
+  });
 });

@@ -119,7 +119,7 @@ export function verdictText(s: Simulation): { title: string; text: string } {
     case 'tight':
       return { title: 'Runways would be tight', text: `Average use would be ${THRESHOLDS.runwayUsePct}% or more, the level we treat as a possible runway limit.` };
     case 'fits':
-      return { title: 'Runways have room', text: `Average use would stay below ${THRESHOLDS.runwayUsePct}%. We have no data on gates or terminal space.` };
+      return { title: 'Runways have room', text: `Average use would stay below ${THRESHOLDS.runwayUsePct}%. This does not check gates or terminal space.` };
     case 'unknown':
       return { title: 'Runway room is unknown', text: 'The FAA publishes no runway rate for this airport, so we cannot check if the flights fit.' };
   }
