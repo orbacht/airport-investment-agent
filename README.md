@@ -1,6 +1,6 @@
 # Airport Investment Intelligence Agent
 
-A chat agent that helps analysts find US airports where renovation would add the most flight and passenger capacity. It ranks 516 commercial airports, says what limits growth at each one, and explains the result in plain language.
+A chat agent that helps analysts find US airports where renovation would add the most flight and passenger capacity. It covers 516 commercial airports, ranks them, says what limits growth at each one, and explains the result in plain language.
 
 Built as a take-home assignment. It is a screening tool, not investment advice.
 

@@ -6,7 +6,8 @@ day of build time. Clarity, reasoning and thoughtful design matter more than
 completeness or polish.
 
 Read `docs/PLAN.md` before starting any step. It holds the decisions already
-made, the data findings and the build order.
+made, the data findings and the build order. It is a local planning note that
+is not in git. In a copy without it, read `docs/design.md` instead.
 
 ## Core principle
 

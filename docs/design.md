@@ -19,6 +19,10 @@ Public files and APIs ──> snapshot (DuckDB) ──> scoring code ──> too
 
 One container holds the React page, the Node server and the read-only data. The scoring code is shared, so the side panel and the chat give the same result. A test checks this.
 
+## Data
+
+Two public APIs are called when the snapshot is built. The FAA runway data in the National Transportation Atlas Database gives runway counts and lengths. The BTS airport summary checks our departure counts. Routes, delays and airport categories come from public BTS and FAA files, because we found no public API for them. The app makes no live data calls: the sources change monthly or less often, and a fixed snapshot gives repeatable scores. [Data sources](data-sources.md) has every link and period.
+
 ## Scoring
 
 | Part | Weight | Why |
@@ -51,7 +55,7 @@ Thresholds are judgment calls too. We moved each by 10%. Most changes affect at 
 | Data cleaning, scores, ranks, diagnosis, percentages, simulator | Code |
 | Cards, follow-up buttons, sliders, map, Excel reports | Code |
 
-The model is `gpt-6.1-terra` on Azure OpenAI. It has thirteen typed tools with checked inputs. It cannot run SQL or reach the internet. After each answer, code compares every number with the tool results. The page marks any number it cannot confirm.
+The model is `gpt-6.1-terra` on Azure OpenAI. It has thirteen typed tools with checked inputs. It cannot run SQL or reach the internet. After each answer, code compares every number written in digits with the tool results, and the page marks those that match nothing. This catches most invented figures, not all: a small number can match an unrelated figure by chance.
 
 We test it with scripted conversations against the real model: the four example questions with follow-ups, attempts to break the rules, and questions the data cannot answer. Code checks the answers against figures read from the data. Results are in [Agent](agent.md#evals).
 
