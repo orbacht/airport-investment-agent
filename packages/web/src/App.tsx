@@ -45,7 +45,7 @@ export function App() {
       <GuideContext value={openGuide}>
         <div className="flex h-dvh flex-col bg-canvas text-ink">
           <header className="bg-header text-white">
-            <div className="mx-auto flex max-w-[92rem] items-center gap-3 px-4 py-3 lg:px-6">
+            <div className="flex items-center gap-3 px-4 py-3 lg:px-6">
               <Logo />
               <div className="min-w-0 flex-1">
                 <h1 className="font-semibold leading-tight sm:text-lg">Airport Investment Intelligence</h1>
@@ -71,7 +71,7 @@ export function App() {
             </div>
             <div className="centerline" aria-hidden="true" />
           </header>
-          <div className="mx-auto flex min-h-0 w-full max-w-[92rem] flex-1 flex-col px-4 lg:px-6">
+          <div className="flex min-h-0 w-full flex-1 flex-col px-4 lg:px-6">
             {failed && <p role="alert" className="py-8 text-danger">The service is not reachable. Please reload the page.</p>}
             {!failed && !health && <p className="py-8 text-muted">Starting. The first visit can take a few seconds.</p>}
             {health && (ready ? <Chat code={code} onBadCode={badCode} panel={panel} /> : <CodeForm rejected={rejected} onSave={saveCode} />)}

@@ -46,7 +46,7 @@ export function Panel({ state: { data, failed }, busy, open, onClose, onAsk }: P
 
   return (
     <aside aria-label="Ranking, map and what-if"
-      className={`${open ? 'fixed inset-0 z-10 flex' : 'hidden'} flex-col bg-surface px-4 lg:static lg:my-4 lg:flex lg:w-[28rem] lg:shrink-0 lg:rounded-2xl lg:border lg:border-line lg:shadow-sm`}>
+      className={`${open ? 'fixed inset-0 z-10 flex' : 'hidden'} flex-col bg-surface px-4 lg:static lg:my-4 lg:flex lg:min-w-0 lg:rounded-2xl lg:border lg:border-line lg:shadow-sm`}>
       <div className="flex items-center justify-between gap-2 border-b border-line py-3">
         <div className="flex flex-1 gap-1 rounded-xl bg-sunken p-1">
           {TABS.map((t) => (

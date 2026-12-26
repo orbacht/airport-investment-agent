@@ -86,11 +86,11 @@ export function Chat({ code, onBadCode, panel }: { code: string; onBadCode: () =
   };
 
   return (
-    <div className="flex min-h-0 flex-1 lg:gap-6">
+    <div className="flex min-h-0 flex-1 lg:grid lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)] lg:gap-6">
     <div className="flex min-w-0 flex-1 flex-col">
-      <main className="-mr-3 flex-1 [container-type:size] space-y-4 overflow-y-auto py-5 pr-3 [&>*]:mx-auto [&>*]:max-w-3xl">
+      <main className="-mr-3 flex-1 [container-type:size] space-y-4 overflow-y-auto py-5 pr-3 max-lg:[&>*]:mx-auto max-lg:[&>*]:max-w-3xl">
         {messages.length === 0 && (
-          <section aria-label="Example questions" className="mx-auto max-w-3xl space-y-6 py-4 lg:py-10">
+          <section aria-label="Example questions" className="space-y-6 py-4 lg:py-10">
             <div className="space-y-3">
               <h2 className="text-balance text-3xl font-semibold tracking-tight sm:text-4xl">Where would airport renovation add the most capacity?</h2>
               <p className="max-w-prose text-muted">
@@ -131,7 +131,7 @@ export function Chat({ code, onBadCode, panel }: { code: string; onBadCode: () =
         )}
         {error && <p role="alert" className="text-sm text-danger">{errorText(error)}</p>}
       </main>
-      <div className={`mx-auto flex w-full max-w-3xl gap-2 border-t border-line pt-3 ${messages.length === 0 ? 'lg:hidden' : 'lg:border-0 lg:pt-0'}`}>
+      <div className={`mx-auto flex w-full max-w-3xl gap-2 border-t lg:max-w-none border-line pt-3 ${messages.length === 0 ? 'lg:hidden' : 'lg:border-0 lg:pt-0'}`}>
         {messages.length > 0 && <button type="button" disabled={busy} onClick={startOver} className={BUTTON}>New chat</button>}
         <button type="button" onClick={() => setPanelOpen(true)} className={`${BUTTON} flex-1 lg:hidden`}>
           Open ranking, map and what-if
@@ -145,7 +145,7 @@ export function Chat({ code, onBadCode, panel }: { code: string; onBadCode: () =
           {dictation.error ?? 'Listening. Check the text before you send it. Your browser may use an online service to recognize speech.'}
         </p>
       )}
-      <form onSubmit={submit} className="mx-auto my-3 flex w-full max-w-3xl gap-2 rounded-2xl border border-line-strong bg-surface p-2 shadow-sm focus-within:border-accent lg:my-4">
+      <form onSubmit={submit} className="mx-auto my-3 flex w-full max-w-3xl gap-2 rounded-2xl lg:max-w-none border border-line-strong bg-surface p-2 shadow-sm focus-within:border-accent lg:my-4">
         <input aria-label="Message" value={input} maxLength={MAX_CHARS} onChange={(e) => {
           // Typing takes over, so late speech results cannot overwrite it.
           dictation.cancel();
